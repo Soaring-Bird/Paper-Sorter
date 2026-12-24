@@ -1,0 +1,32 @@
+# Local configuration and secrets
+.env
+*.serviceAccountKey.json
+*service-account*.json
+*adminsdk*.json
+Feedback/public/firebase-config.js
+Feedback/.firebaserc
+Feedback/.firebase/
+
+# User data: uploaded PDFs, processed papers, databases, temp files
+main.db
+*.sqlite
+*.sqlite3
+paper_dump/
+papers/
+static/temp/
+iq_texts/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.coverage
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

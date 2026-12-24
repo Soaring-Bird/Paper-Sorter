@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <title>{% block title %}Paper Sorter{% endblock %}</title>
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha512-SnH5WK+bZxgPHs44uWIX+LLJAJ9/2PkPKZ5QiAj6Ta86w+fsb2TkcmfRyVX3pBnMFcV7oQPJkl9QevSCWr3W6A==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- Custom Global Styles -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f9ff; /* Light blue background from image */
+            overflow-x: hidden; /* Prevent horizontal scrollbar during menu transition */
+        }
+        body.overflow-hidden {
+            overflow: hidden; /* Disable scrolling when menu is open */
+        }
+
+        /* --- Global Reusable Components --- */
+
+        /* Segment styling (white card with shadow) */
+        .segment {
+            background-color: white;
+            padding: 2rem;
+            border-radius: 1rem;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05); /* Mimics Tailwind's shadow-xl */
+            margin-bottom: 2rem;
+        }
+
+        /* Button base styling */
+        .btn {
+            padding: 0.5rem 1rem;
+            border-radius: 0.375rem; /* rounded-lg (approx) */
+            font-weight: 500; /* font-medium */
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.2s ease-in-out, color 0.2s ease-in-out, border-color 0.2s ease-in-out;
+        }
+
+        /* Primary (blue/teal) button */
+        .btn-primary {
+            background-color: #2563eb; /* blue-600 */
+            color: white;
+        }
+        .btn-primary:hover {
+            background-color: #1d4ed8; /* blue-700 */
+        }
+
+        /* Secondary/Outline button (e.g., "Choose File", "See OCR") */
+        .btn-secondary-outline {
+            background-color: white;
+            border: 1px solid #d1d5db; /* gray-300 */
+            color: #374151; /* gray-800 */
+        }
+        .btn-secondary-outline:hover {
+            background-color: #f3f4f6; /* gray-100 */
+            border-color: #9ca3af; /* gray-400 */
+        }
+
+        /* Danger (red) button */
+        .btn-danger {
+            background-color: #ef4444; /* red-500 */
+            color: white;
+        }
+        .btn-danger:hover {
+            background-color: #dc2626; /* red-600 */
+        }
+
+        /* Custom styling for file input label (behaves like a button) */
+        .custom-file-input-label {
+            height: 2.75rem; /* Match typical input height */
+            box-sizing: border-box; /* Include padding/border in height */
+        }
+        .custom-file-input {
+            display: none; /* Hide the actual file input */
+        }
+        .file-name-display {
+            color: #6b7280; /* gray-600 */
+            font-size: 0.875rem; /* text-sm */
+            margin-left: 1rem; /* ml-4 */
+        }
+
+        /* Custom styling for checkboxes (needs specific CSS for appearance) */
+        .custom-checkbox-container {
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+            color: #4a5568; /* gray-700 */
+            font-size: 0.875rem; /* text-sm */
+        }
+        .custom-checkbox-container input[type="checkbox"] {
+            appearance: none;
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            width: 1rem; /* w-4 */
+            height: 1rem; /* h-4 */
+            border: 1px solid #9ca3af; /* border-gray-400 */
+            border-radius: 0.125rem; /* rounded-sm */
+            margin-right: 0.5rem; /* mr-2 */
+            cursor: pointer;
+            transition: background-color 0.15s ease-in-out, border-color 0.15s ease-in-out;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .custom-checkbox-container input[type="checkbox"]:checked {
+            background-color: #2563eb; /* blue-600 */
+            border-color: #2563eb; /* blue-600 */
+        }
+        .custom-checkbox-container input[type="checkbox"]:checked::before {
+            content: "\f00c"; /* Font Awesome checkmark unicode */
+            font-family: "Font Awesome 6 Free";
+            font-weight: 900;
+            color: white; /* text-white */
+            font-size: 0.75rem; /* text-xs */
+        }
+        .custom-checkbox-container input[type="checkbox"]:focus {
+            outline: none;
+            box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.5); /* ring-2 ring-blue-500 ring-opacity-50 */
+        }
+
+        /* Custom styling for standard select dropdowns (for single select or in modals) */
+        .standard-select {
+            display: block; /* block */
+            width: 100%; /* w-full */
+            padding-top: 0.5rem; /* py-2 */
+            padding-bottom: 0.5rem; /* py-2 */
+            padding-left: 1rem; /* px-4 */
+            padding-right: 2.5rem; /* pr-10 */
+            border: 1px solid #d1d5db; /* gray-300 */
+            background-color: white; /* bg-white */
+            border-radius: 0.5rem; /* rounded-lg */
+            box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); /* shadow-sm */
+            font-size: 0.875rem; /* text-sm */
+            color: #374151; /* gray-700 */
+            /* Custom arrow icon for the select dropdown */
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='currentColor'%3E%3Cpath fill-rule='evenodd' d='M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z' clip-rule='evenodd'/%3E%3Csvg%3E");
+            background-repeat: no-repeat;
+            background-position: right 0.75rem center;
+            background-size: 1.5rem;
+            -webkit-appearance: none; /* Remove default arrow */
+            -moz-appearance: none; /* Remove default arrow */
+            appearance: none;
+        }
+        .standard-select:focus {
+            outline: none;
+            border-color: #2563eb; /* blue-600 */
+            box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.5); /* ring-2 ring-blue-500 ring-opacity-50 */
+        }
+
+        /* Loader/Dimmer styles */
+        .dimmer {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.6); /* Semi-transparent black overlay */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000; /* Ensure it's on top of other content */
+            color: white;
+            font-size: 1.5rem;
+            font-weight: bold;
+        }
+        .loader-text {
+            animation: pulse 1.5s infinite ease-in-out; /* Simple pulsating animation */
+        }
+        @keyframes pulse {
+            0% { opacity: 0.8; }
+            50% { opacity: 1; }
+            100% { opacity: 0.8; }
+        }
+
+        /* Processed Papers List Item */
+        .processed-papers-list .item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-top: 0.5rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 1px solid #e5e7eb; /* gray-200 */
+        }
+        .processed-papers-list .item:last-child {
+            border-bottom: none;
+        }
+        .processed-papers-list .item .content {
+            display: flex;
+            align-items: center;
+            flex-grow: 1;
+            overflow: hidden;
+            color: #4a5568; /* gray-700 */
+        }
+        .processed-papers-list .item .content span {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .delete-list-item-icon {
+            color: #ef4444; /* red-500 */
+            transition: color 0.2s ease;
+            margin-left: 1rem; /* ml-4 */
+            flex-shrink: 0;
+            cursor: pointer;
+        }
+        .delete-list-item-icon:hover {
+            color: #dc2626; /* red-700 */
+        }
+
+        /* --- Header and Navigation Specific Styles --- */
+
+        /* Menu toggle button styling within header */
+        .menu-toggle {
+            background-color: transparent;
+            color: #1f2937; /* gray-800 */
+            border: none;
+            padding: 0.5rem;
+            border-radius: 0.375rem;
+            cursor: pointer;
+            font-size: 1.75em; /* Large icon size */
+            box-shadow: none;
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+        .menu-toggle:hover {
+            background-color: #f3f4f6; /* gray-100 */
+            color: #2563eb; /* blue-600 */
+        }
+
+        /* Slide-out Menu (popupMenu) */
+        .popup-menu {
+            position: fixed;
+            top: 0;
+            left: -280px; /* Hidden off-screen */
+            height: 100vh; /* Full viewport height */
+            width: 280px; /* Desired width of the menu */
+            background-color: white;
+            border-right: 1px solid #ddd; /* A subtle border on the right */
+            box-shadow: 0 0 10px rgba(0,0,0,0.2);
+            z-index: 1000; /* High z-index to be on top of everything */
+            padding: 1.5rem;
+            transition: left 0.3s ease-in-out; /* Smooth sliding animation */
+            display: flex; /* Use flex for internal content alignment */
+            flex-direction: column;
+            gap: 1rem;
+        }
+        .popup-menu.show {
+            left: 0; /* Slide into view */
+        }
+        .popup-menu .popup-content {
+            flex-grow: 1; /* Allow content to grow if needed */
+        }
+        .popup-menu nav {
+            display: flex; /* Ensure flex for items */
+            flex-direction: column;
+            gap: 0.75rem; /* Space between nav items */
+        }
+        /* Navigation button style - MADE SMALLER HERE */
+        .popup-menu nav a {
+            font-size: 0.95rem; /* Adjusted from 1rem, originally 1.1rem */
+            padding: 0.5rem 0.75rem; /* Adjusted from 0.65rem 0.85rem, originally 0.85rem 1rem */
+            display: flex;
+            align-items: center;
+            gap: 0.5rem; /* Adjusted gap */
+            background-color: white; /* Default background */
+            color: #4a5568; /* gray-700 */
+            border: 1px solid #ccc; /* Light grey border */
+            border-radius: 0.375rem; /* rounded-md */
+            text-decoration: none; /* No underline */
+            justify-content: flex-start; /* Align text to left */
+            transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05); /* subtle shadow */
+        }
+        .popup-menu nav a:hover {
+            background-color: #f0f8ff; /* Light blue background on hover */
+            color: #2563eb; /* blue-600 */
+            border-color: #2563eb; /* blue-600 */
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1); /* Slightly more prominent shadow on hover */
+        }
+        .popup-menu nav a .fa-solid, .popup-menu nav a .fa-regular { /* Font Awesome icons */
+            font-size: 1.1em; /* Adjusted smaller relative to new font size */
+            line-height: 1; /* Ensure icon doesn't add extra line height */
+        }
+
+        /* Menu Backdrop */
+        #menu-backdrop {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(0, 0, 0, 0.5); /* Semi-transparent black */
+            z-index: 999; /* Below menu, above other content */
+            display: none; /* Hidden by default */
+            transition: opacity 0.3s ease-in-out; /* Smooth fade in/out */
+            opacity: 0;
+        }
+        #menu-backdrop.active {
+            display: block;
+            opacity: 1;
+        }
+
+        /* Countdown Timers Styling */
+        .countdown-timer {
+            display: flex;
+            align-items: center;
+            gap: 0.25rem; /* Small gap between label and value */
+            font-size: 0.8rem; /* Smaller font for countdown */
+            color: #4a5568; /* gray-700 */
+        }
+        .countdown-label {
+            font-weight: 500;
+        }
+        .countdown-value {
+            font-weight: 600;
+            color: #2563eb; /* blue-600 */
+        }
+        .countdown-value span {
+            display: inline-block;
+            min-width: 1.2rem; /* Ensure consistent width for numbers */
+            text-align: right;
+        }
+        /* For the countdowns container (flex flex-col items-end) */
+        .header-countdowns-container {
+            line-height: 1.2; /* Adjust line height for stacked items */
+        }
+
+        /* --- Custom Modal Styles (for Add Notes - global definition) --- */
+        .custom-modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+        }
+        .custom-modal-overlay.open {
+            opacity: 1;
+            visibility: visible;
+        }
+        .custom-modal-content {
+            background-color: white;
+            padding: 2rem;
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            width: 90%;
+            max-width: 600px;
+            transform: translateY(-20px); /* Slight animation on open */
+            transition: transform 0.3s ease;
+            position: relative; /* For the close button */
+        }
+        .custom-modal-overlay.open .custom-modal-content {
+            transform: translateY(0);
+        }
+        .custom-modal-close-btn {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: #6b7280; /* gray-500 */
+            transition: color 0.2s ease;
+        }
+        .custom-modal-close-btn:hover {
+            color: #ef4444; /* red-500 */
+        }
+        .custom-modal-content textarea {
+            width: 100%;
+            padding: 0.5rem;
+            border: 1px solid #cbd5e1; /* gray-300 */
+            border-radius: 0.375rem; /* rounded-md */
+            font-size: 0.875rem; /* text-sm */
+            min-height: 100px;
+        }
+
+        /* --- Custom Multi-Select Dropdown (for Filters) Styles --- */
+        /* This is now a global style since it's a shared component pattern */
+        .multi-select-container {
+            position: relative;
+            width: 100%;
+            font-size: 0.875rem; /* text-sm */
+            color: #374151; /* gray-700 */
+        }
+        .multi-select-selected-display {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            padding: 0.5rem 1rem;
+            border: 1px solid #d1d5db; /* gray-300 */
+            border-radius: 0.5rem; /* rounded-lg */
+            background-color: white;
+            cursor: pointer;
+            min-height: 2.5rem;
+            position: relative; /* For the dropdown icon */
+            overflow: hidden; /* Hide overflowing tags/placeholder */
+            padding-right: 2.5rem; /* Make space for the dropdown icon */
+        }
+        .multi-select-selected-display:focus-within {
+            outline: none;
+            border-color: #2563eb; /* blue-600 */
+            box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.5); /* ring-2 ring-blue-500 ring-opacity-50 */
+        }
+        .multi-select-placeholder {
+            color: #6b7280; /* gray-600 */
+            flex-grow: 1; /* Allow it to take available space */
+            white-space: nowrap; /* Prevent wrapping */
+            overflow: hidden; /* Hide overflow */
+            text-overflow: ellipsis; /* Add ellipsis for overflow */
+            line-height: 1.5rem; /* Ensure consistent vertical alignment */
+        }
+        .multi-select-tag {
+            display: inline-flex;
+            align-items: center;
+            background-color: #e0f2fe; /* blue-100 */
+            color: #2563eb; /* blue-600 */
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.375rem; /* rounded-md */
+            margin-right: 0.5rem;
+            margin-top: 0.25rem; /* Adjusted to visually center */
+            margin-bottom: 0.25rem;
+            flex-shrink: 0; /* Prevent tags from shrinking */
+            font-size: 0.75rem; /* text-xs */
+        }
+        .multi-select-tag-close {
+            margin-left: 0.25rem;
+            cursor: pointer;
+            font-size: 0.8rem;
+            color: #1d4ed8; /* blue-700 */
+        }
+        .multi-select-dropdown-icon {
+            position: absolute;
+            right: 1rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #6b7280; /* gray-600 */
+            pointer-events: none; /* Allows clicks to pass through to the display div */
+        }
+        .multi-select-options {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            width: 100%;
+            background-color: white;
+            border: 1px solid #d1d5db; /* gray-300 */
+            border-radius: 0.5rem; /* rounded-lg */
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            max-height: 8rem; /* h-48 approx */
+            overflow-y: auto;
+            z-index: 50; /* Above other content */
+            display: none; /* Hidden by default */
+            margin-top: 0.25rem; /* mt-1 */
+        }
+        .multi-select-options.open {
+            display: block;
+        }
+        .multi-select-option {
+            padding: 0.5rem 1rem;
+            cursor: pointer;
+            transition: background-color 0.15s ease;
+        }
+        .multi-select-option:hover {
+            background-color: #f3f4f6; /* gray-100 */
+        }
+        .multi-select-option.selected {
+            background-color: #e0f2fe; /* blue-100 */
+            color: #2563eb; /* blue-600 */
+            font-weight: 600;
+        }
+        /* Style for filter input that is part of a flex group (e.g. search box) */
+        .filter-input-group-field {
+            border: 1px solid #d1d5db; /* gray-300 */
+            border-radius: 0.375rem; /* rounded-md */
+            padding: 0.5rem 0.75rem;
+            font-size: 0.875rem; /* text-sm */
+            width: 100%;
+        }
+        .filter-input-group-field:focus {
+            outline: none;
+            border-color: #2563eb; /* blue-600 */
+            box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.5); /* ring-2 ring-blue-500 ring-opacity-50 */
+        }
+        .filter-input-group-field.rounded-r-none {
+             border-top-right-radius: 0;
+             border-bottom-right-radius: 0;
+        }
+        .filter-input-group-button.rounded-l-none {
+            border-top-left-radius: 0;
+            border-bottom-left-radius: 0;
+            margin-left: -1px; /* Overlap border */
+        }
+
+        /* Styles for revealed OCR/Answer content (in browse_questions & random_question) */
+        .content-reveal-section {
+            background-color: #f9fafb; /* gray-50 */
+            border: 1px solid #e5e7eb; /* gray-200 */
+            border-radius: 0.5rem; /* rounded-md */
+            padding: 1rem;
+            margin-top: 0.75rem; /* mt-3 */
+        }
+        .content-reveal-section p {
+            white-space: pre-wrap; /* Preserve whitespace and wrap lines */
+            word-wrap: break-word; /* Ensure long words break */
+        }
+        .content-reveal-section img {
+            width: 100%; /* w-full */
+            height: auto; /* h-auto */
+            object-fit: contain; /* object-contain */
+        }
+    </style>
+
+    <!-- Global JS Functions (must be loaded early so other scripts can use them) -->
+    <script>
+        // --- Custom Multi-Select Dropdown Logic (now globally available) ---
+        window.setupMultiSelect = function(containerElement, changeCallback = null) {
+            // console.log("Defining setupMultiSelect. Setting up for:", containerElement); // Debug log (remove later)
+            const displayDiv = containerElement.querySelector('.multi-select-selected-display');
+            const optionsDiv = containerElement.querySelector('.multi-select-options');
+            const hiddenInput = containerElement.querySelector('input[type="hidden"]');
+            const placeholderSpan = displayDiv.querySelector('.multi-select-placeholder');
+            const options = Array.from(optionsDiv.querySelectorAll('.multi-select-option'));
+
+            if (!displayDiv || !optionsDiv || !hiddenInput) {
+                console.error("Multi-select: Essential elements not found within container:", containerElement); // Debug log
+                return; // Exit if essential elements are missing
+            }
+            // console.log("Multi-select: Found displayDiv:", displayDiv); // Debug log
+            // console.log("Multi-select: Found optionsDiv:", optionsDiv); // Debug log
+            // console.log("Multi-select: Found hiddenInput:", hiddenInput); // Debug log
+
+
+            let selectedValues = [];
+
+            // Initialize based on hidden input value
+            const initialValues = hiddenInput.value ? hiddenInput.value.split(',').filter(s => s) : [];
+            initialValues.forEach(val => {
+                const option = options.find(opt => opt.dataset.value === val);
+                if (option) {
+                    option.classList.add('selected');
+                    option.dataset.selected = 'true';
+                    selectedValues.push(val);
+                }
+            });
+            updateDisplay();
+
+            function updateDisplay() {
+                // Remove existing tags, but keep the dropdown icon and placeholder (if any)
+                Array.from(displayDiv.children).forEach(child => {
+                    if (child.classList.contains('multi-select-tag')) { // Only remove tags
+                        displayDiv.removeChild(child);
+                    }
+                });
+                
+                if (selectedValues.length === 0) {
+                    if (placeholderSpan) {
+                        placeholderSpan.style.display = 'inline'; // Show placeholder
+                    } else { // Create if it doesn't exist (though it should be in the HTML)
+                        const newPlaceholder = document.createElement('span');
+                        newPlaceholder.classList.add('multi-select-placeholder');
+                        newPlaceholder.textContent = 'Select items...'; // Default placeholder
+                        displayDiv.prepend(newPlaceholder); // Add at beginning
+                    }
+                } else {
+                    if (placeholderSpan) {
+                        placeholderSpan.style.display = 'none'; // Hide placeholder
+                    }
+                    // Insert tags before the dropdown icon
+                    const dropdownIcon = displayDiv.querySelector('.multi-select-dropdown-icon');
+                    selectedValues.forEach(val => {
+                        const optionText = options.find(opt => opt.dataset.value === val)?.textContent || val;
+                        const tag = document.createElement('span');
+                        tag.classList.add('multi-select-tag');
+                        tag.innerHTML = `${optionText} <i class="fa-solid fa-xmark multi-select-tag-close" data-value="${val}"></i>`;
+                        displayDiv.insertBefore(tag, dropdownIcon); // Insert before the icon
+                    });
+                }
+                // Update hidden input
+                hiddenInput.value = selectedValues.join(',');
+                // console.log("Multi-select: Hidden input value updated to:", hiddenInput.value); // Debug log
+            }
+
+            function toggleOption(optionElement) {
+                const value = optionElement.dataset.value;
+                const isSelected = optionElement.classList.toggle('selected');
+                optionElement.dataset.selected = isSelected ? 'true' : 'false';
+
+                if (isSelected) {
+                    if (!selectedValues.includes(value)) {
+                        selectedValues.push(value);
+                    }
+                } else {
+                    selectedValues = selectedValues.filter(val => val !== value);
+                }
+                updateDisplay();
+                if (changeCallback) {
+                    changeCallback(); // Trigger the provided callback function
+                }
+            }
+
+            // Click on display to open/close
+            displayDiv.addEventListener('click', (event) => {
+                // console.log("Multi-select: Display div clicked! Event target:", event.target); // Debug log
+                // Only toggle if not clicking on a close button
+                if (!event.target.closest('.multi-select-tag-close')) {
+                    optionsDiv.classList.toggle('open');
+                    displayDiv.setAttribute('aria-expanded', optionsDiv.classList.contains('open'));
+                    // console.log("Multi-select: Options toggled, now open:", optionsDiv.classList.contains('open')); // Debug log
+                } else {
+                    // console.log("Multi-select: Clicked on close button, not toggling options."); // Debug log
+                }
+            });
+
+            // Click on option to select/deselect
+            optionsDiv.addEventListener('click', (event) => {
+                const optionElement = event.target.closest('.multi-select-option');
+                if (optionElement) {
+                    toggleOption(optionElement);
+                    // console.log("Multi-select: Option clicked:", optionElement.dataset.value, "Selected state:", optionElement.dataset.selected); // Debug log
+                }
+            });
+
+            // Click on tag close button to remove
+            displayDiv.addEventListener('click', (event) => {
+                const closeButton = event.target.closest('.multi-select-tag-close');
+                if (closeButton) {
+                    event.stopPropagation(); // Prevent toggling dropdown
+                    const valueToRemove = closeButton.dataset.value;
+                    const optionToToggle = options.find(opt => opt.dataset.value === valueToRemove);
+                    if (optionToToggle) {
+                        toggleOption(optionToToggle);
+                        // console.log("Multi-select: Tag removed:", valueToRemove); // Debug log
+                    }
+                }
+            });
+
+            // Close dropdown when clicking outside
+            document.addEventListener('click', (event) => {
+                if (!containerElement.contains(event.target)) {
+                    optionsDiv.classList.remove('open');
+                    displayDiv.setAttribute('aria-expanded', false);
+                }
+            });
+        };
+    </script>
+    
+    <!-- **THIS IS THE FIX** -->
+    <!-- Placeholder for extra scripts or styles needed by child templates -->
+    {% block head_extra %}{% endblock %}
+</head>
+<body>
+
+    <!-- Fixed Header -->
+    <div class="fixed top-0 left-0 right-0 bg-white shadow-md py-3 px-4 flex justify-between items-center z-50">
+        <!-- Left side: Menu Toggle and Brand Name -->
+        <div class="flex items-center space-x-2">
+            <button class="menu-toggle" id="menu-toggle-btn">
+                <i class="fa-solid fa-bars"></i>
+            </button>
+            <a href="{{ url_for('index') }}" class="text-xl font-bold text-gray-800 hover:text-blue-600">Paper Sorter</a>
+        </div>
+
+        <!-- Right side: Dashboard Button and Countdowns -->
+        <div class="flex items-center space-x-4">
+               <div class="flex flex-col items-end text-sm font-medium text-gray-700 header-countdowns-container">
+                <div class="countdown-timer" id="trials-countdown">
+                    <span class="countdown-label">Trials:</span>
+                    <span class="countdown-value">
+                        <span class="days">00</span>d : <span class="hours">00</span>h : <span class="minutes">00</span>m
+                    </span>
+                </div>
+                <div class="countdown-timer" id="hsc-countdown">
+                    <span class="countdown-label">HSC:</span>
+                    <span class="countdown-value">
+                        <span class="days">00</span>d : <span class="hours">00</span>h : <span class="minutes">00</span>m
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Menu Popup (Slide-out Sidebar) -->
+    <div id="popupMenu" class="popup-menu">
+        <div class="popup-content">
+            <h3 class="text-lg font-semibold text-gray-700 mb-4">Navigation</h3>
+            <nav>
+                <a href="{{ url_for('index') }}"><i class="fa-solid fa-house"></i>Home</a>
+                <a href="{{ url_for('browse_questions') }}"><i class="fa-solid fa-magnifying-glass"></i>Browse Questions</a>
+                <a href="{{ url_for('random_question') }}"><i class="fa-solid fa-dice"></i>Random Question</a>
+                <a href="{{ url_for('practice_setup') }}"><i class="fa-solid fa-stopwatch"></i>Practice Sets</a>
+                <a href="{{ url_for('view_responses') }}"><i class="fa-solid fa-file-pen"></i>My Responses</a>
+            </nav>
+        </div>
+    </div>
+
+    <!-- Menu Backdrop -->
+    <div id="menu-backdrop"></div>
+
+    <main class="pt-24 pb-8"> <!-- Removed px-8 here to allow content to define its own padding -->
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="text-center text-gray-500 text-sm mt-8 pb-4">© 2025 Paper Sorter</footer>
+
+    <!-- Global JavaScripts (remaining scripts, for elements that appear later in base.html) -->
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const menuToggleBtn = document.getElementById('menu-toggle-btn');
+            const popupMenu = document.getElementById('popupMenu');
+            const menuBackdrop = document.getElementById('menu-backdrop');
+            const body = document.body;
+
+            // Menu Toggle Function
+            function toggleMenu() {
+                popupMenu.classList.toggle('show');
+                menuBackdrop.classList.toggle('active');
+                body.classList.toggle('overflow-hidden'); // Prevent body scroll
+            }
+
+            if (menuToggleBtn && popupMenu && menuBackdrop && body) {
+                menuToggleBtn.addEventListener('click', toggleMenu);
+                menuBackdrop.addEventListener('click', toggleMenu); // Close menu when backdrop is clicked
+            } else {
+                console.error("Missing elements for menu functionality.");
+            }
+
+            // Countdown Timers Logic (global to base.html)
+            function formatCountdownUnit(unit) {
+                return String(unit).padStart(2, '0');
+            }
+
+            function updateSingleCountdown(targetDate, daysEl, hoursEl, minutesEl) {
+                if (!daysEl || !hoursEl || !minutesEl) return;
+                const now = new Date();
+                const difference = targetDate.getTime() - now.getTime();
+                if (difference <= 0) {
+                    daysEl.textContent = "00";
+                    hoursEl.textContent = "00";
+                    minutesEl.textContent = "00";
+                    return;
+                }
+                const totalSeconds = Math.floor(difference / 1000);
+                const days = Math.floor(totalSeconds / (3600 * 24));
+                const hours = Math.floor((totalSeconds % (3600 * 24)) / 3600);
+                const minutes = Math.floor((totalSeconds % 3600) / 60);
+
+                daysEl.textContent = formatCountdownUnit(days);
+                hoursEl.textContent = formatCountdownUnit(hours);
+                minutesEl.textContent = formatCountdownUnit(minutes);
+            }
+
+            function updateAllCountdowns() {
+                // Set your target dates here (Month is 0-indexed, so Aug is 7, Oct is 9)
+                const trialsTargetDate = new Date(Date.UTC(2025, 7, 11, 0, 0, 0)); // Aug 11, 2025
+                const hscTargetDate = new Date(Date.UTC(2025, 9, 16, 0, 0, 0));   // Oct 16, 2025
+
+                const trialsDaysEl = document.querySelector("#trials-countdown .days");
+                const trialsHoursEl = document.querySelector("#trials-countdown .hours");
+                const trialsMinutesEl = document.querySelector("#trials-countdown .minutes");
+
+                const hscDaysEl = document.querySelector("#hsc-countdown .days");
+                const hscHoursEl = document.querySelector("#hsc-countdown .hours");
+                const hscMinutesEl = document.querySelector("#hsc-countdown .minutes");
+
+                updateSingleCountdown(trialsTargetDate, trialsDaysEl, trialsHoursEl, trialsMinutesEl);
+                updateSingleCountdown(hscTargetDate, hscDaysEl, hscHoursEl, hscMinutesEl);
+            }
+
+            // Call countdown update initially and then every minute
+            updateAllCountdowns();
+            setInterval(updateAllCountdowns, 60 * 1000); // Update every minute
+        }); // End DOMContentLoaded
+    </script>
+</body>
+</html>

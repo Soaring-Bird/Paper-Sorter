@@ -1,0 +1,439 @@
+--- START OF FILE browse_questions.html ---
+{% extends "base.html" %}
+{% block title %}Paper Sorter - Browse Questions{% endblock %}
+{% block content %}
+    <div class="max-w-7xl mx-auto py-8 px-4"> <!-- Adjusted for wider content and padding -->
+        <div class="flex flex-col md:flex-row gap-8">
+            <main class="w-full md:w-2/3 lg:w-3/4 space-y-6">
+                {% if questions %}
+                    {% for question in questions %}
+                        <div class="segment">
+                            <a class="block text-blue-600 hover:text-blue-700 transition-colors duration-200 group mb-3" href="{{ url_for('questions', id=question.qn_id) }}">
+                                <h2 class="text-xl font-semibold group-hover:underline">
+                                    {{ question.creator }} {{ question.yr }} {{ question.task }} - Question {{ question.question_no }}
+                                </h2>
+                            </a>
+                            <!-- Keywords and Classification adjacent with barrier -->
+                            <div class="flex items-start gap-4 mb-4">
+                                <!-- Classification (left) -->
+                                <div class="flex-shrink-0">
+                                    <p class="text-sm text-gray-600 leading-none mb-1 font-medium">Classification:</p>
+                                    <span class="bg-blue-700 text-white px-2 py-0.5 rounded-full text-xs font-medium">{{ question.module }}.{{ question.iq }}</span>
+                                </div>
+                                <!-- Barrier -->
+                                <div class="border-l border-gray-300 h-6 self-center"></div>
+                                <!-- Keywords (right) -->
+                                <div class="flex-grow">
+                                    <p class="text-sm text-gray-600 leading-none mb-1 font-medium">Keywords:</p>
+                                    <div class="flex flex-wrap gap-2">
+                                        {% for keyword in question.keywords.split(',') %}
+                                            <span class="bg-blue-100 text-blue-600 px-2 py-0.5 rounded-full text-xs font-medium">{{ keyword | trim }}</span>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                            </div>
+
+                            {% if question.im_path %}
+                                <div class="mb-4">
+                                    <img alt="Question image for {{ question.creator }} {{ question.yr }} {{ question.task }} - Question {{ question.question_no }}" class="w-full h-auto object-contain rounded-md border border-gray-200" src="{{ url_for('send_paper_file', path=question.im_path) }}"/>
+                                </div>
+                            {% endif %}
+
+                            <!-- Combined action buttons at the bottom -->
+                            <div class="border-t border-gray-200 pt-4 mt-4 flex justify-between items-center flex-wrap gap-3">
+                                <div class="flex flex-wrap gap-3">
+                                    {% if question.txt_content and "Error reading file" not in question.txt_content %}
+                                        <button class="btn btn-secondary-outline text-sm toggle-content-btn" data-target-id="ocr-{{ loop.index }}" data-text-see="<i class='fa-solid fa-eye mr-1 text-base'></i> See OCR" data-text-hide="<i class='fa-solid fa-eye-slash mr-1 text-base'></i> Hide OCR">
+                                            <i class="fa-solid fa-eye mr-1 text-base"></i> See OCR
+                                        </button>
+                                    {% endif %}
+                                    {% if question.has_answer_image %}
+                                        <button class="btn btn-secondary-outline text-sm toggle-content-btn" data-target-id="answer-img-{{ loop.index }}" data-text-see="<i class='fa-solid fa-lightbulb mr-1 text-base'></i> See Answer" data-text-hide="<i class='fa-regular fa-lightbulb mr-1 text-base'></i> Hide Answer">
+                                            <i class="fa-solid fa-lightbulb mr-1 text-base"></i> See Answer
+                                        </button>
+                                    {% endif %}
+                                    {% if question.has_answer_ocr %}
+                                        <button class="btn btn-secondary-outline text-sm toggle-content-btn" data-target-id="answer-ocr-{{ loop.index }}" data-text-see="<i class='fa-solid fa-lightbulb mr-1 text-base'></i> See Answer OCR" data-text-hide="<i class='fa-regular fa-lightbulb mr-1 text-base'></i> Hide Answer OCR">
+                                            <i class="fa-solid fa-lightbulb mr-1 text-base"></i> See Answer OCR
+                                        </button>
+                                    {% endif %}
+                                </div>
+                                <button class="btn btn-primary text-sm open-modal-btn" data-id="modal-{{ loop.index }}">
+                                    <i class="fa-solid fa-note-sticky mr-1 text-base"></i> Add Notes
+                                </button>
+                            </div>
+
+                            <!-- OCR Content (initially hidden, controlled by JS) -->
+                            <div id="ocr-{{ loop.index }}" class="content-reveal-section" style="display: none;">
+                                <p>{{ question.txt_content }}</p>
+                            </div>
+                            <!-- Answer Image Content (initially hidden, controlled by JS) -->
+                            <div id="answer-img-{{ loop.index }}" class="content-reveal-section" style="display: none;">
+                                <img src="{{ url_for('send_paper_file', path=question.answer_im_path) }}" alt="Answer Image">
+                            </div>
+                            <!-- Answer OCR Content (initially hidden, controlled by JS) -->
+                            <div id="answer-ocr-{{ loop.index }}" class="content-reveal-section" style="display: none;">
+                                <p>{{ question.answer_txt_content }}</p>
+                            </div>
+                        </div>
+
+                        <!-- Add Notes Custom Modal -->
+                        <div id="modal-{{ loop.index }}" class="custom-modal-overlay hidden">
+                            <div class="custom-modal-content">
+                                <button class="custom-modal-close-btn close-modal-btn">×</button>
+                                <h3 class="block text-center text-xl font-semibold text-gray-700 mb-6"> Reflect on {{ question.creator }} {{ question.yr }} {{ question.task }} - Question {{ question.question_no }}</h3>
+                                <form method="POST" action="{{ url_for('save_notes') }}">
+                                    <input type="hidden" name="qn_id" value="{{ question.qn_id }}">
+                                    <div class="mb-4">
+                                        <label class="block text-gray-700 text-sm font-medium mb-2">Tips for answering:</label>
+                                        <textarea name="tips" rows="3" placeholder="Add tips for answering this question..."></textarea>
+                                    </div>
+                                    <div class="mb-4">
+                                        <label class="block text-gray-700 text-sm font-medium mb-2">Mistakes to avoid:</label>
+                                        <textarea name="mistakes" rows="3" placeholder="Mistakes to be aware of for the future you..."></textarea>
+                                    </div>
+                                    <div class="mb-6">
+                                        <label class="block text-gray-700 text-sm font-medium mb-2">Module & Inquiry Question:</label>
+                                        <select name="module_iq" class="standard-select">
+                                            <option value="{{ question.module }}.{{ question.iq }}" selected>{{ question.module }}.{{ question.iq }}</option>
+                                            <option value="5.1">Mod 5 IQ 1</option>
+                                            <option value="5.2">Mod 5 IQ 2</option>
+                                            <option value="5.3">Mod 5 IQ 3</option>
+                                            <option value="5.4">Mod 5 IQ 4</option>
+                                            <option value="5.5">Mod 5 IQ 5</option>
+                                            <option value="6.1">Mod 6 IQ 1</option>
+                                            <option value="6.2">Mod 6 IQ 2</option>
+                                            <option value="6.3">Mod 6 IQ 3</option>
+                                            <option value="7.1">Mod 7 IQ 1</option>
+                                            <option value="7.2">Mod 7 IQ 2</option>
+                                            <option value="7.3">Mod 7 IQ 3</option>
+                                            <option value="7.4">Mod 7 IQ 4</option>
+                                            <option value="8.1">Mod 8 IQ 1</option>
+                                            <option value="8.2">Mod 8 IQ 2</option>
+                                            <option value="8.3">Mod 8 IQ 3</option>
+                                            <option value="8.4">Mod 8 IQ 4</option>
+                                            <option value="8.5">Mod 8 IQ 5</option>
+                                        </select>
+                                    </div>
+                                    <button type="submit" class="btn btn-primary">Save</button>
+                                </form>
+                            </div>
+                        </div>
+                    {% endfor %}
+                {% else %}
+                    <p class="text-lg text-gray-700">No questions found matching your criteria.</p>
+                {% endif %}
+
+                <nav aria-label="Pagination" class="flex items-center justify-between pt-4">
+                    {% if page > 1 %}
+                        <a href="{{ url_for('browse_questions', page=page-1, module=module_filter, paper=paper_filter, search=search_query, short_answer=short_answer_filter) }}" class="btn btn-secondary-outline text-sm">
+                            <i class="fa-solid fa-chevron-left text-lg mr-1"></i> Previous
+                        </a>
+                    {% else %}
+                        <button class="btn btn-secondary-outline text-sm opacity-50 cursor-not-allowed" disabled>
+                            <i class="fa-solid fa-chevron-left text-lg mr-1"></i> Previous
+                        </button>
+                    {% endif %}
+                    <div class="text-sm text-gray-700">
+                        Page <span class="font-medium">{{ page | default(1) }}</span> of <span class="font-medium">{{ total_pages | default(1) }}</span>
+                    </div>
+                    {% if page < total_pages %}
+                        <a href="{{ url_for('browse_questions', page=page+1, module=module_filter, paper=paper_filter, search=search_query, short_answer=short_answer_filter) }}" class="btn btn-secondary-outline text-sm">
+                            Next <i class="fa-solid fa-chevron-right text-lg ml-1"></i>
+                        </a>
+                    {% else %}
+                        <button class="btn btn-secondary-outline text-sm opacity-50 cursor-not-allowed" disabled>
+                            Next <i class="fa-solid fa-chevron-right text-lg ml-1"></i>
+                        </button>
+                    {% endif %}
+                </nav>
+            </main>
+            <aside class="w-full md:w-1/3 lg:w-1/4 space-y-6 sticky top-20 self-start max-h-[calc(100vh-6rem)] overflow-y-auto"> <!-- sticky positioning -->
+                <div class="segment">
+                    <h3 class="text-lg font-semibold mb-4 text-gray-700">Filters</h3>
+                    <form class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1" for="search-box">Search Keywords</label>
+                            <div class="flex">
+                                <input class="filter-input-group-field rounded-r-none" id="search-box" name="search" placeholder="e.g., DNA replication" type="text" value="{{ request.args.get('search', '') }}"/>
+                                <button class="btn btn-primary px-3 filter-input-group-button rounded-l-none" type="button" id="search-button">
+                                    <i class="fa-solid fa-magnifying-glass"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1" for="module-filter-input">Module Filter</label>
+                            <div class="multi-select-container">
+                                <div class="multi-select-selected-display" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false" data-target-id="module-options">
+                                    <span class="multi-select-placeholder">Select module filters...</span>
+                                    <i class="fa-solid fa-chevron-down multi-select-dropdown-icon"></i>
+                                </div>
+                                <div class="multi-select-options" id="module-options" role="listbox">
+                                    {% for mod_iq_val in ['5.1', '5.2', '5.3', '5.4', '5.5', '6.1', '6.2', '6.3', '7.1', '7.2', '7.3', '7.4', '8.1', '8.2', '8.3', '8.4', '8.5'] %}
+                                        <div class="multi-select-option" data-value="{{ mod_iq_val }}" {% if mod_iq_val in (module_filter | default('')).split(',') %}data-selected="true"{% endif %}>
+                                            Mod {{ mod_iq_val.split('.')[0] }} IQ {{ mod_iq_val.split('.')[1] }}
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                                <!-- Hidden input to send selected values to Flask -->
+                                <input type="hidden" name="module" id="module-filter-hidden-input" value="{{ module_filter | default('') }}">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1" for="paper-filter-input">Paper Filter</label>
+                            <div class="multi-select-container">
+                                <div class="multi-select-selected-display" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false" data-target-id="paper-options">
+                                    <span class="multi-select-placeholder">Select paper filters...</span>
+                                    <i class="fa-solid fa-chevron-down multi-select-dropdown-icon"></i>
+                                </div>
+                                <div class="multi-select-options" id="paper-options" role="listbox">
+                                    {% for paper in papers|sort(attribute='creator') %}
+                                        {% set paper_val = paper.creator + '-' + paper.subject + '-' + paper.yr|string + '-' + paper.task %}
+                                        <div class="multi-select-option" data-value="{{ paper_val }}" {% if paper_val in (paper_filter | default('')).split(',') %}data-selected="true"{% endif %}>
+                                            {{ paper.creator }} ({{ paper.yr }}) - {{ paper.task }}: {{ paper.subject }}
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                                <!-- Hidden input to send selected values to Flask -->
+                                <input type="hidden" name="paper" id="paper-filter-hidden-input" value="{{ paper_filter | default('') }}">
+                            </div>
+                        </div>
+                        <div class="flex items-center">
+                            <input class="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" id="short-answer-filter" name="short-answer-only" type="checkbox" {% if short_answer_filter %}checked{% endif %}/>
+                            <label class="ml-2 block text-sm text-gray-700" for="short-answer-filter">Short Answer Questions Only (Q.No > 20)</label>
+                        </div>
+                    </form>
+                </div>
+            </aside>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const searchBox = document.getElementById('search-box');
+            const searchButton = document.getElementById('search-button');
+            const shortAnswerCheckbox = document.getElementById("short-answer-filter");
+
+            // --- Custom Multi-Select Dropdown Logic ---
+            function setupMultiSelect(containerElement) {
+                const displayDiv = containerElement.querySelector('.multi-select-selected-display');
+                const optionsDiv = containerElement.querySelector('.multi-select-options');
+                const hiddenInput = containerElement.querySelector('input[type="hidden"]');
+                const placeholderSpan = displayDiv.querySelector('.multi-select-placeholder');
+                const options = Array.from(optionsDiv.querySelectorAll('.multi-select-option'));
+
+                let selectedValues = [];
+
+                // Initialize based on hidden input value
+                const initialValues = hiddenInput.value ? hiddenInput.value.split(',') : [];
+                initialValues.forEach(val => {
+                    const option = options.find(opt => opt.dataset.value === val);
+                    if (option) {
+                        option.classList.add('selected');
+                        option.dataset.selected = 'true';
+                        selectedValues.push(val);
+                    }
+                });
+                updateDisplay();
+
+                function updateDisplay() {
+                    displayDiv.innerHTML = ''; // Clear current tags
+                    if (selectedValues.length === 0) {
+                        const placeholder = document.createElement('span');
+                        placeholder.classList.add('multi-select-placeholder');
+                        placeholder.textContent = placeholderSpan ? placeholderSpan.textContent : 'Select items...';
+                        displayDiv.appendChild(placeholder);
+                    } else {
+                        selectedValues.forEach(val => {
+                            const optionText = options.find(opt => opt.dataset.value === val)?.textContent || val;
+                            const tag = document.createElement('span');
+                            tag.classList.add('multi-select-tag');
+                            tag.innerHTML = `${optionText} <i class="fa-solid fa-xmark multi-select-tag-close" data-value="${val}"></i>`;
+                            displayDiv.appendChild(tag);
+                        });
+                    }
+                    // Re-add the dropdown icon
+                    const dropdownIcon = document.createElement('i');
+                    dropdownIcon.classList.add('fa-solid', 'fa-chevron-down', 'multi-select-dropdown-icon');
+                    displayDiv.appendChild(dropdownIcon);
+
+                    // Update hidden input
+                    hiddenInput.value = selectedValues.join(',');
+                }
+
+                function toggleOption(optionElement) {
+                    const value = optionElement.dataset.value;
+                    const isSelected = optionElement.classList.toggle('selected');
+                    optionElement.dataset.selected = isSelected ? 'true' : 'false';
+
+                    if (isSelected) {
+                        if (!selectedValues.includes(value)) {
+                            selectedValues.push(value);
+                        }
+                    } else {
+                        selectedValues = selectedValues.filter(val => val !== value);
+                    }
+                    updateDisplay();
+                    updateFilters(); // Call main filter function on selection change
+                }
+
+                // Click on display to open/close
+                displayDiv.addEventListener('click', () => {
+                    optionsDiv.classList.toggle('open');
+                    displayDiv.setAttribute('aria-expanded', optionsDiv.classList.contains('open'));
+                });
+
+                // Click on option to select/deselect
+                optionsDiv.addEventListener('click', (event) => {
+                    const optionElement = event.target.closest('.multi-select-option');
+                    if (optionElement) {
+                        toggleOption(optionElement);
+                    }
+                });
+
+                // Click on tag close button to remove
+                displayDiv.addEventListener('click', (event) => {
+                    const closeButton = event.target.closest('.multi-select-tag-close');
+                    if (closeButton) {
+                        event.stopPropagation(); // Prevent toggling dropdown
+                        const valueToRemove = closeButton.dataset.value;
+                        const optionToToggle = options.find(opt => opt.dataset.value === valueToRemove);
+                        if (optionToToggle) {
+                            toggleOption(optionToToggle);
+                        }
+                    }
+                });
+
+                // Close dropdown when clicking outside
+                document.addEventListener('click', (event) => {
+                    if (!containerElement.contains(event.target)) {
+                        optionsDiv.classList.remove('open');
+                        displayDiv.setAttribute('aria-expanded', false);
+                    }
+                });
+            }
+
+            // Setup all multi-select instances
+            document.querySelectorAll('.multi-select-container').forEach(setupMultiSelect);
+
+            // --- Main Filtering Logic ---
+            function updateFilters() {
+                const moduleFilterHiddenInput = document.getElementById('module-filter-hidden-input');
+                const paperFilterHiddenInput = document.getElementById('paper-filter-hidden-input');
+
+                const selectedModules = moduleFilterHiddenInput ? moduleFilterHiddenInput.value : '';
+                const selectedPapers = paperFilterHiddenInput ? paperFilterHiddenInput.value : '';
+                const searchText = searchBox.value.trim();
+                const shortAnswerChecked = shortAnswerCheckbox.checked;
+
+                const urlParams = new URLSearchParams(window.location.search);
+
+                // Get current URL parameters to check if filters have actually changed
+                const currentModuleParam = urlParams.get('module') || '';
+                const currentPaperParam = urlParams.get('paper') || '';
+                const currentSearchParam = urlParams.get('search') || '';
+                const currentShortAnswerParam = urlParams.get('short_answer') || '';
+
+                let filtersChanged = false;
+
+                if (selectedModules !== currentModuleParam) {
+                    if (selectedModules) urlParams.set('module', selectedModules);
+                    else urlParams.delete('module');
+                    filtersChanged = true;
+                }
+
+                if (selectedPapers !== currentPaperParam) {
+                    if (selectedPapers) urlParams.set('paper', selectedPapers);
+                    else urlParams.delete('paper');
+                    filtersChanged = true;
+                }
+
+                if (searchText !== currentSearchParam) {
+                    if (searchText) urlParams.set('search', searchText);
+                    else urlParams.delete('search');
+                    filtersChanged = true;
+                }
+
+                if ((shortAnswerChecked ? 'true' : '') !== currentShortAnswerParam) {
+                    if (shortAnswerChecked) urlParams.set('short_answer', 'true');
+                    else urlParams.delete('short_answer');
+                    filtersChanged = true;
+                }
+
+                // Only reload if filters have changed. Reset to page 1 if they have.
+                if (filtersChanged) {
+                    urlParams.delete('page'); // Always reset to page 1 when filters change
+                    window.location.search = urlParams.toString();
+                }
+            }
+
+            // Event listeners for automatic filter application
+            searchButton.addEventListener('click', updateFilters);
+            searchBox.addEventListener('keydown', function (event) {
+                if (event.key === 'Enter') {
+                    event.preventDefault(); // Prevent default form submission if any
+                    updateFilters();
+                }
+            });
+            // Debounced input event for search box to prevent too many requests
+            searchBox.addEventListener('input', function(event) {
+                clearTimeout(this.debounceTimer);
+                this.debounceTimer = setTimeout(updateFilters, 500); // 500ms debounce
+            });
+
+            shortAnswerCheckbox.addEventListener('change', updateFilters); // Multi-select changes trigger updateFilters from within their setupMultiSelect
+
+            // --- Toggle OCR/Answer Visibility ---
+            document.querySelectorAll('.toggle-content-btn').forEach(function (button) {
+                button.addEventListener('click', function () {
+                    const targetId = this.dataset.targetId;
+                    const contentDiv = document.getElementById(targetId);
+                    if (contentDiv) {
+                        const isVisible = contentDiv.style.display === 'block';
+                        contentDiv.style.display = isVisible ? 'none' : 'block';
+                        this.innerHTML = isVisible ? this.dataset.textSee : this.dataset.textHide;
+                    }
+                });
+            });
+
+            // --- Add Notes Custom Modal Logic ---
+            document.querySelectorAll('.open-modal-btn').forEach(button => {
+                button.addEventListener('click', function() {
+                    const modalId = this.dataset.id;
+                    const modalOverlay = document.getElementById(modalId);
+                    if (modalOverlay) {
+                        modalOverlay.classList.remove('hidden');
+                        setTimeout(() => modalOverlay.classList.add('open'), 10);
+                        document.body.classList.add('overflow-hidden'); // Prevent body scroll
+                    }
+                });
+            });
+
+            document.querySelectorAll('.close-modal-btn').forEach(button => {
+                button.addEventListener('click', function() {
+                    const modalOverlay = this.closest('.custom-modal-overlay');
+                    if (modalOverlay) {
+                        modalOverlay.classList.remove('open');
+                        setTimeout(() => {
+                            modalOverlay.classList.add('hidden');
+                            document.body.classList.remove('overflow-hidden');
+                        }, 300); // Match transition duration
+                    }
+                });
+            });
+
+            // Close modal when clicking outside (on overlay)
+            document.querySelectorAll('.custom-modal-overlay').forEach(overlay => {
+                overlay.addEventListener('click', function(event) {
+                    if (event.target === overlay) { // Check if click is directly on the overlay, not its content
+                        overlay.classList.remove('open');
+                        setTimeout(() => {
+                            overlay.classList.add('hidden');
+                            document.body.classList.remove('overflow-hidden');
+                        }, 300); // Match transition duration
+                    }
+                });
+            });
+        }); // End DOMContentLoaded
+    </script>
+{% endblock %}

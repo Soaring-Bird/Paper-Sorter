@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% block title %}Practice Session{% endblock %}
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="bg-white rounded-lg shadow-md p-4 mb-6 flex justify-between items-center">
+        <div>
+            <h2 class="text-xl font-bold text-gray-800">Practice Session</h2>
+            <p class="text-sm text-gray-600">Question {{ current_question_num }} of {{ total_questions }}</p>
+        </div>
+        <div class="text-right">
+            <p class="text-sm text-gray-600">Time Remaining</p>
+            <div id="timer-display" class="text-3xl font-bold text-blue-600">
+                {{ time_limit_formatted }}
+            </div>
+        </div>
+    </div>
+    <div class="segment">
+        {% if question %}
+            <div class="border-b border-gray-200 pb-4 mb-4">
+                <h3 class="text-2xl font-bold text-gray-800">
+                    {{ question.creator }} {{ question.yr }} {{ question.task }} - Question {{ question.question_no }}
+                </h3>
+                <div class="flex flex-wrap gap-2 mt-3">
+                    <span class="bg-blue-100 text-blue-800 text-xs font-medium px-2.5 py-0.5 rounded-full">
+                        Keywords: {{ question.keywords }}
+                    </span>
+                    <span class="bg-indigo-100 text-indigo-800 text-xs font-medium px-2.5 py-0.5 rounded-full">
+                        Classification: {{ question.module }}.{{ question.iq }}
+                    </span>
+                </div>
+            </div>
+
+            <form id="practice-question-form" action="{{ url_for('practice_view') }}" method="POST">
+                <input type="hidden" name="qn_id" value="{{ question.qn_id }}">
+                <input type="hidden" id="direction-input" name="direction" value="next">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="bg-gray-50 p-2 rounded-lg border overflow-y-auto max-h-[65vh]">
+                        <img src="{{ url_for('send_paper_file', path=question.im_path) }}" alt="Question Image" class="w-full h-auto object-contain">
+                    </div>
+
+                    <!-- Right Panel: Response Area -->
+                    <div class="flex flex-col">
+                        {% if question.question_no > 20 %}
+                            <!-- Short Answer Response -->
+                            <label class="block text-gray-700 text-sm font-bold mb-2" for="response-textarea">Your Response:</label>
+                            <textarea name="response" id="response-textarea" placeholder="Type your response here..." class="w-full p-2 border border-gray-300 rounded-md text-sm resize-y flex-grow min-h-[200px]">{{ saved_answer or '' }}</textarea>
+                        {% else %}
+                            <!-- MCQ Response Buttons -->
+                            <div class="flex flex-col items-start justify-start h-full">
+                                <p class="text-gray-700 text-sm font-bold mb-2">Select Your Answer:</p>
+                                <div class="grid grid-cols-2 gap-3 w-full">
+                                    {% for option in ['A', 'B', 'C', 'D'] %}
+                                    <label class="mcq-radio-label">
+                                        <input type="radio" name="response" value="{{ option }}" class="sr-only" {% if saved_answer == option %}checked{% endif %}>
+                                        <span class="btn w-full h-16 text-xl">{{ option }}</span>
+                                    </label>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Navigation Footer -->
+                <div class="border-t mt-6 pt-4 flex justify-between items-center">
+                    <button type="button" id="prev-btn" class="btn btn-secondary-outline" {% if current_question_num == 1 %}disabled{% endif %}>
+                        <i class="fa-solid fa-arrow-left mr-2"></i>Previous
+                    </button>
+                    <button type="button" id="finish-btn" class="btn btn-danger">Finish & See Results</button>
+                    <button type="button" id="next-btn" class="btn btn-primary">
+                        {% if is_last_question %}
+                            See Results<i class="fa-solid fa-flag-checkered ml-2"></i>
+                        {% else %}
+                            Next Question<i class="fa-solid fa-arrow-right ml-2"></i>
+                        {% endif %}
+                    </button>
+                </div>
+            </form>
+        {% else %}
+            <p class="text-lg text-center text-gray-700">Could not load the question.</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Some specific styles for MCQ options -->
+<style>
+    .mcq-radio-label span {
+        background-color: white;
+        border: 1px solid #d1d5db; /* gray-300 */
+        color: #374151; /* gray-800 */
+    }
+    .mcq-radio-label:hover span {
+        background-color: #f3f4f6; /* gray-100 */
+    }
+    .mcq-radio-label input:checked + span {
+        background-color: #2563eb; /* blue-600 */
+        color: white;
+        border-color: #2563eb;
+    }
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // --- Timer Logic ---
+    const timerDisplay = document.getElementById('timer-display');
+    const mainForm = document.getElementById('practice-question-form');
+    let timeRemaining = {{ time_remaining_seconds }};
+
+    function updateTimer() {
+        const minutes = Math.floor(timeRemaining / 60);
+        const seconds = timeRemaining % 60;
+        timerDisplay.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+        
+        if (timeRemaining <= 0) {
+            clearInterval(timerInterval);
+            alert("Time's up! Submitting your practice set.");
+            document.getElementById('direction-input').value = 'finish';
+            if (mainForm) mainForm.submit(); // Safety check
+        }
+        timeRemaining--;
+    }
+
+    const timerInterval = setInterval(updateTimer, 1000);
+    updateTimer(); // Initial call to display time immediately
+
+    // --- Navigation Button Logic ---
+    const prevBtn = document.getElementById('prev-btn');
+    const nextBtn = document.getElementById('next-btn');
+    const finishBtn = document.getElementById('finish-btn');
+    const directionInput = document.getElementById('direction-input');
+
+    if (prevBtn) {
+        prevBtn.addEventListener('click', () => {
+            if (directionInput) directionInput.value = 'previous';
+            if (mainForm) mainForm.submit();
+        });
+    }
+
+    if (nextBtn) {
+        nextBtn.addEventListener('click', () => {
+            if (directionInput) directionInput.value = 'next';
+            if (mainForm) mainForm.submit();
+        });
+    }
+
+    if (finishBtn) {
+        finishBtn.addEventListener('click', () => {
+            if (confirm('Are you sure you want to finish this practice set early?')) {
+                if (directionInput) directionInput.value = 'finish';
+                if (mainForm) mainForm.submit();
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

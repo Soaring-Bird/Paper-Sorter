@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}Edit PDF - Paper Sorter{% endblock %}
+{% block content %}
+<style>
+    /* Custom styles for page selection states. These are toggled by JS. */
+    .clickable-page.suggested {
+        border-color: #f59e0b; /* amber-500 */
+        background-color: #fefce8; /* yellow-50 */
+    }
+    .clickable-page.user-selected {
+        border-color: #2563eb; /* blue-600 */
+        background-color: #eff6ff; /* blue-50 */
+        box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.4); /* Equivalent to a ring */
+    }
+    .clickable-page input[type="checkbox"] {
+        display: none; /* The checkbox remains hidden, the whole card is the control */
+    }
+</style>
+
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="segment">
+        <h2 class="text-3xl font-bold text-gray-800 mb-2">Edit PDF: {{ filename }}</h2>
+        <hr class="mb-6">
+
+        {% if error %}
+            <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg relative mb-6" role="alert">
+                <strong class="font-bold">Error:</strong>
+                <span class="block sm:inline">{{ error }}</span>
+            </div>
+        {% endif %}
+
+        <form action="{{ url_for('edit_pdf', filename=filename) }}" method="POST">
+            
+            <!-- Page Selection Section -->
+            <div>
+                <h3 class="text-xl font-semibold text-gray-700">Preview & Select Pages</h3>
+                <p class="text-sm text-gray-600 mt-1 mb-4">Click pages to select/deselect for deletion. Items with a <span class="bg-yellow-100 text-yellow-800 font-medium border border-yellow-300 px-1.5 py-0.5 rounded">yellow border</span> are suggested deletions.</p>
+                
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {% for image_relative_url in page_image_urls %}
+                    {% set page_index = loop.index0 %}
+                    {% set is_suggested = page_index in suggested_deletions %}
+                    
+                    <div class="clickable-page rounded-lg border p-3 cursor-pointer transition-all duration-150 hover:shadow-md {% if is_suggested %}suggested{% endif %}" data-index="{{ page_index }}">
+                        <img src="{{ url_for('static', filename=image_relative_url) }}" alt="Page {{ loop.index }}" class="w-full h-auto object-contain border border-gray-200 rounded-md bg-white">
+                        <div class="border-t my-3"></div>
+                        <label for="checkbox_{{ page_index }}" class="flex items-center justify-center text-sm font-medium text-gray-800 cursor-pointer">
+                            <input type="checkbox" id="checkbox_{{ page_index }}" name="delete_pages" value="{{ page_index }}" {% if is_suggested %}checked{% endif %}>
+                            <i class="fa-regular fa-trash-can mr-2"></i>
+                            Delete Page {{ loop.index }}
+                        </label>
+                    </div>
+                    {% else %}
+                    <div class="col-span-full bg-yellow-50 border border-yellow-300 text-yellow-800 px-4 py-3 rounded-lg">
+                        No preview images found. You might need to refresh the page or re-upload the file if the issue persists.
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Paper Details Form Section -->
+            <div class="mt-10">
+                <h3 class="text-xl font-semibold text-gray-700 mb-4">Paper Details</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div>
+                        <label for="creator" class="block text-sm font-medium text-gray-700 mb-1">Creator</label>
+                        <input type="text" id="creator" name="creator" placeholder="e.g. ABC" required value="{{ form_data.get('creator', '') }}"
+                               class="filter-input-group-field">
+                    </div>
+                    <div>
+                        <label for="subject" class="block text-sm font-medium text-gray-700 mb-1">Subject</label>
+                        <input type="text" id="subject" name="subject" placeholder="e.g. BIO" required value="{{ form_data.get('subject', '') }}"
+                               class="filter-input-group-field">
+                    </div>
+                    <div>
+                        <label for="year" class="block text-sm font-medium text-gray-700 mb-1">Year</label>
+                        <input type="number" id="year" name="year" placeholder="2024" required min="1900" max="2100" value="{{ form_data.get('year', '') }}"
+                               class="filter-input-group-field">
+                    </div>
+                    <div>
+                        <label for="paper_type" class="block text-sm font-medium text-gray-700 mb-1">Paper Type</label>
+                        <input type="text" id="paper_type" name="paper_type" placeholder="e.g. Trials, AT1" required value="{{ form_data.get('paper_type', '') }}"
+                               class="filter-input-group-field">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex items-center gap-3 mt-8 border-t pt-6">
+                <button type="submit" class="btn btn-primary">
+                    <i class="fa-solid fa-save mr-2"></i>Save Changes
+                </button>
+                <a href="{{ url_for('cancel_edit', filename=filename) }}" class="btn btn-secondary-outline">
+                    <i class="fa-solid fa-times mr-2"></i>Cancel & Delete Upload
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        document.querySelectorAll('.clickable-page').forEach((element) => {
+            element.addEventListener('click', (event) => {
+                const checkbox = element.querySelector('input[type="checkbox"]');
+                if (!checkbox) return;
+
+                // We want to toggle the checkbox unless the click was directly on the label or input
+                // This allows the label's `for` attribute to work as expected without a double-toggle.
+                const isInteractiveClick = (event.target.tagName === 'INPUT' || event.target.tagName === 'LABEL' || event.target.closest('label'));
+                
+                if (!isInteractiveClick) {
+                    checkbox.checked = !checkbox.checked;
+                }
+
+                // Use a minimal timeout to ensure the checkbox state has updated before we check it
+                setTimeout(() => {
+                    const isChecked = checkbox.checked;
+                    // Toggle the 'user-selected' class based on the checkbox state
+                    element.classList.toggle('user-selected', isChecked);
+
+                    // If a user selects an item, the "suggested" style is less important, so remove it for clarity.
+                    // If they de-select it, we don't re-add 'suggested' because it's now a conscious choice.
+                    if (isChecked) {
+                        element.classList.remove('suggested');
+                    }
+                }, 0);
+            });
+        });
+    });
+</script>
+{% endblock %}

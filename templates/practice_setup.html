@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block title %}Create a Practice Set{% endblock %}
+{% block content %}
+<div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="segment">
+        <div class="text-center mb-6">
+            <h2 class="text-3xl font-bold text-gray-800">Create a Practice Set</h2>
+            <p class="text-gray-600 mt-2">Configure a custom quiz to simulate exam conditions or focus on specific topics.</p>
+        </div>
+
+        <form id="practice-form" action="{{ url_for('practice_setup') }}" method="POST">
+            <div class="space-y-6">
+
+                <!-- Basic Configuration -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <label for="num_questions" class="block text-sm font-medium text-gray-700 mb-1">Number of Questions</label>
+                        <input type="number" name="num_questions" id="num_questions" value="10" min="1" max="100" required class="standard-select w-full">
+                    </div>
+                    <div>
+                        <label for="time_limit" class="block text-sm font-medium text-gray-700 mb-1">Time Limit (minutes)</label>
+                        <input type="number" name="time_limit" id="time_limit" value="20" min="1" required class="standard-select w-full">
+                    </div>
+                </div>
+
+                <!-- Module Filter -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1" for="module-filter-input">Filter by Modules (optional)</label>
+                    <div class="multi-select-container" id="module-filter-container">
+                        <div class="multi-select-selected-display" tabindex="0">
+                            <span class="multi-select-placeholder">Select modules...</span>
+                            <i class="fa-solid fa-chevron-down multi-select-dropdown-icon"></i>
+                        </div>
+                        <div class="multi-select-options">
+                            {% for mod in ['5.1', '5.2', '5.3', '5.4', '5.5', '6.1', '6.2', '6.3', '7.1', '7.2', '7.3', '7.4', '8.1', '8.2', '8.3', '8.4', '8.5'] %}
+                                <div class="multi-select-option" data-value="{{ mod }}">
+                                    Mod {{ mod.split('.')[0] }} IQ {{ mod.split('.')[1] }}
+                                </div>
+                            {% endfor %}
+                        </div>
+                        <input type="hidden" name="module_filter" id="module-filter-hidden-input">
+                    </div>
+                </div>
+
+                <!-- Question Type Filter (Checkboxes) -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Filter by Question Type (optional)</label>
+                    <div class="flex flex-col space-y-2">
+                        <label class="custom-checkbox-container">
+                            <input type="checkbox" name="mcq_only" id="mcq-filter">
+                            MCQs Only (Q.No <= 20)
+                        </label>
+                        <label class="custom-checkbox-container">
+                            <input type="checkbox" name="short_answer" id="sa-filter">
+                            Short Answer Only (Q.No > 20)
+                        </label>
+                    </div>
+                </div>
+
+                 <!-- Information and Action -->
+                <div class="border-t pt-6 text-center space-y-4">
+                    <p class="text-gray-700">Matching Questions: <strong id="question-count" class="font-bold text-blue-600">...</strong></p>
+                    <button type="submit" id="start-practice-btn" class="btn btn-primary w-full md:w-auto px-12 py-3 text-lg" disabled>
+                        <i class="fa-solid fa-play mr-2"></i>Start Practice
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('practice-form');
+    const questionCountSpan = document.getElementById('question-count');
+    const startButton = document.getElementById('start-practice-btn');
+    const moduleFilterContainer = document.getElementById('module-filter-container');
+    const mcqCheckbox = document.getElementById('mcq-filter');
+    const saCheckbox = document.getElementById('sa-filter');
+
+    // Logic to ensure only one checkbox is checked at a time
+    mcqCheckbox.addEventListener('change', () => {
+        if (mcqCheckbox.checked) saCheckbox.checked = false;
+        triggerFilterUpdate();
+    });
+    saCheckbox.addEventListener('change', () => {
+        if (saCheckbox.checked) mcqCheckbox.checked = false;
+        triggerFilterUpdate();
+    });
+
+    function triggerFilterUpdate() {
+        const params = new URLSearchParams();
+        
+        // Append all relevant filters to the search params
+        params.append('module_filter', document.getElementById('module-filter-hidden-input').value);
+        if (mcqCheckbox.checked) params.append('mcq_only', 'on');
+        if (saCheckbox.checked) params.append('short_answer', 'on');
+
+        const url = `/question_count?${params.toString()}`;
+        
+        fetch(url)
+            .then(response => response.text())
+            .then(countStr => {
+                const count = parseInt(countStr, 10);
+                if (!isNaN(count)) {
+                    questionCountSpan.innerText = count;
+                    const requestedCount = parseInt(document.getElementById('num_questions').value, 10);
+                    const canStart = count > 0 && requestedCount <= count;
+                    
+                    startButton.disabled = !canStart;
+                    if (!canStart) {
+                        startButton.classList.add('opacity-50', 'cursor-not-allowed');
+                    } else {
+                        startButton.classList.remove('opacity-50', 'cursor-not-allowed');
+                    }
+                } else {
+                    questionCountSpan.innerText = 'Error';
+                    startButton.disabled = true;
+                }
+            })
+            .catch(error => {
+                console.error('Error fetching question count:', error);
+                questionCountSpan.innerText = 'Error';
+                startButton.disabled = true;
+            });
+    }
+
+    // Setup the multi-select dropdown and provide our update function as a callback
+    window.setupMultiSelect(moduleFilterContainer, triggerFilterUpdate);
+
+    // Also trigger update if number of questions changes
+    document.getElementById('num_questions').addEventListener('input', triggerFilterUpdate);
+
+    // Initial check when the page loads
+    triggerFilterUpdate();
+});
+</script>
+{% endblock %}

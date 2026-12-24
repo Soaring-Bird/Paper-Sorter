@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Teacher Feedback Portal - Enhanced</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            margin: 0;
+            background-color: #f8f9fa;
+            color: #343a40;
+        }
+        .navbar {
+            background-color: #0056b3;
+            color: white;
+            padding: 15px 30px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .navbar h1 {
+            margin: 0;
+            font-size: 1.8em;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 30px auto;
+            padding: 25px;
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        h1, h2, h3, h4 {
+            color: #0056b3; /* Primary color */
+        }
+        .loading, .error {
+            text-align: center;
+            padding: 20px;
+            font-style: italic;
+            color: #6c757d;
+        }
+        .error {
+            color: #dc3545;
+            font-weight: bold;
+        }
+
+        /* Submissions List Styling */
+        #submissions-list-container {
+            margin-bottom: 30px;
+        }
+        .filters-sort-toolbar {
+            background-color: #e9ecef;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            align-items: center;
+        }
+        .filters-sort-toolbar label {
+            font-weight: 500;
+            margin-right: 5px;
+        }
+        .filters-sort-toolbar input[type="text"],
+        .filters-sort-toolbar select {
+            padding: 8px 12px;
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            font-size: 0.95em;
+        }
+        .submission-item {
+            background: #f1f3f5;
+            padding: 15px;
+            margin-bottom: 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background-color 0.2s ease-in-out, transform 0.1s ease;
+            border-left: 5px solid #007bff; /* Accent color */
+        }
+        .submission-item:hover {
+            background: #e0e0e0; /* Darker hover */
+            transform: translateY(-2px);
+        }
+        .submission-item.graded {
+            border-left-color: #28a745; /* Green for graded */
+        }
+        .submission-item.needs-attention {
+            border-left-color: #ffc107; /* Yellow for needs attention */
+        }
+
+        /* Submission Details Styling */
+        .submission-details {
+            padding: 20px;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            background-color: #ffffff;
+        }
+        .submission-details h2 {
+            margin-top: 0;
+            border-bottom: 2px solid #0056b3;
+            padding-bottom: 10px;
+        }
+        .question {
+            border-top: 1px dashed #adb5bd;
+            padding-top: 20px;
+            margin-top: 20px;
+        }
+        .question:first-child {
+            border-top: none;
+            margin-top: 0;
+            padding-top: 0;
+        }
+        .question p, .question div {
+            margin-bottom: 10px;
+        }
+        .student-response-text, .teacher-comment-display {
+            background-color: #f8f9fa;
+            padding: 10px;
+            border: 1px solid #e9ecef;
+            border-radius: 4px;
+            white-space: pre-wrap; /* Crucial for newlines */
+            word-wrap: break-word;
+            max-height: 300px;
+            overflow-y: auto;
+            font-family: 'Courier New', Courier, monospace; /* Monospace for code/text feel */
+        }
+        textarea.feedback-textarea {
+            width: calc(100% - 22px);
+            min-height: 120px;
+            padding: 10px;
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            margin-top: 5px;
+            font-size: 0.95em;
+        }
+        button, .button {
+            padding: 10px 18px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1em;
+            transition: background-color 0.2s ease;
+            margin-right: 8px;
+        }
+        button:hover, .button:hover {
+            background-color: #0056b3;
+        }
+        button.secondary {
+            background-color: #6c757d;
+        }
+        button.secondary:hover {
+            background-color: #5a6268;
+        }
+        button.danger {
+            background-color: #dc3545;
+        }
+        button.danger:hover {
+            background-color: #c82333;
+        }
+        .action-buttons {
+            margin-top: 25px;
+            text-align: right;
+        }
+
+        /* Marks Section */
+        .marks-section {
+            margin-top: 15px;
+            padding: 15px;
+            background-color: #f0f5ff; /* Light blue background */
+            border: 1px solid #cce0ff;
+            border-radius: 6px;
+        }
+        .marks-section h4 {
+            margin-top: 0;
+            color: #004085; /* Darker blue for heading */
+        }
+        .mark-criterion {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+            gap: 10px;
+        }
+        .mark-criterion label {
+            flex-basis: 150px; /* Adjust as needed */
+            font-weight: 500;
+        }
+        .mark-criterion input[type="number"], .mark-criterion input[type="text"] {
+            flex-grow: 1;
+            padding: 8px;
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            max-width: 100px; /* For score inputs */
+        }
+        .mark-criterion .criterion-name-input {
+            max-width: none; /* Allow criterion name to be wider */
+        }
+        .add-criterion-btn {
+            margin-top: 10px;
+            background-color: #28a745; /* Green for add */
+            font-size: 0.9em;
+        }
+        .add-criterion-btn:hover {
+            background-color: #218838;
+        }
+        .remove-criterion-btn {
+            background-color: #ffc107;
+            color: #212529;
+            padding: 4px 8px;
+            font-size: 0.8em;
+        }
+         .remove-criterion-btn:hover {
+            background-color: #e0a800;
+        }
+
+
+        /* Analytics Section */
+        #analytics-container {
+            background-color: #e9f5ff;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 30px;
+            border: 1px solid #b3d9ff;
+        }
+        #analytics-container h2 {
+            margin-top: 0;
+            color: #004a99;
+        }
+        .analytics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+        }
+        .analytics-item {
+            background-color: #fff;
+            padding: 15px;
+            border-radius: 6px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            text-align: center;
+        }
+        .analytics-item h3 {
+            margin-top: 0;
+            font-size: 1.1em;
+            color: #0056b3;
+        }
+        .analytics-item p {
+            font-size: 1.8em;
+            font-weight: bold;
+            color: #333;
+            margin: 5px 0 0 0;
+        }
+
+        /* Modal for adding criterion */
+        .modal {
+            display: none; /* Hidden by default */
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.5);
+        }
+        .modal-content {
+            background-color: #fff;
+            margin: 15% auto;
+            padding: 25px;
+            border: 1px solid #888;
+            width: 80%;
+            max-width: 400px;
+            border-radius: 8px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+        .modal-content h3 { margin-top: 0; }
+        .close-btn {
+            color: #aaa;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+        }
+        .close-btn:hover,
+        .close-btn:focus {
+            color: black;
+            text-decoration: none;
+            cursor: pointer;
+        }
+        .modal-input {
+            width: calc(100% - 22px);
+            padding: 10px;
+            margin-bottom: 15px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div class="navbar">
+        <h1>Teacher Feedback Portal</h1>
+        <div id="user-info"></div> <!-- Placeholder for user info if auth is added -->
+    </div>
+
+    <div class="container">
+        <div id="analytics-container" style="display: none;">
+            <h2>Portal Analytics</h2>
+            <div class="analytics-grid">
+                <div class="analytics-item">
+                    <h3>Total Submissions</h3>
+                    <p id="total-submissions-count">0</p>
+                </div>
+                <div class="analytics-item">
+                    <h3>Needs Feedback</h3>
+                    <p id="needs-feedback-count">0</p>
+                </div>
+                <div class="analytics-item">
+                    <h3>Fully Graded</h3>
+                    <p id="fully-graded-count">0</p>
+                </div>
+            </div>
+        </div>
+
+        <div id="submissions-list-container">
+            <h2>Submissions</h2>
+            <div class="filters-sort-toolbar">
+                <div>
+                    <label for="filter-student-name">Student:</label>
+                    <input type="text" id="filter-student-name" placeholder="Filter by student name">
+                </div>
+                <div>
+                    <label for="filter-paper-name">Paper:</label>
+                    <input type="text" id="filter-paper-name" placeholder="Filter by paper name">
+                </div>
+                <div>
+                    <label for="filter-status">Status:</label>
+                    <select id="filter-status">
+                        <option value="all">All</option>
+                        <option value="needs_feedback">Needs Feedback</option>
+                        <option value="graded">Graded</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="sort-by">Sort by:</label>
+                    <select id="sort-by">
+                        <option value="lastUpdated_desc">Date (Newest First)</option>
+                        <option value="lastUpdated_asc">Date (Oldest First)</option>
+                        <option value="studentName_asc">Student Name (A-Z)</option>
+                        <option value="studentName_desc">Student Name (Z-A)</option>
+                    </select>
+                </div>
+                <button onclick="applyFiltersAndSort()">Apply Filters</button>
+                <button onclick="resetFiltersAndSort()" class="secondary">Reset</button>
+            </div>
+            <div id="submissions-list" class="loading">Loading submissions...</div>
+        </div>
+
+        <div id="submission-details-container" class="submission-details" style="display: none;">
+            <h2 id="submission-details-title"></h2>
+            <div id="questions-list">Loading questions...</div>
+            <div class="action-buttons">
+                <button onclick="saveAllFeedbackAndMarks()" class="save-button">Save All Feedback & Marks</button>
+                <button onclick="showSubmissionsList()" class="secondary">Back to Submissions</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal for adding new criterion -->
+    <div id="addCriterionModal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeCriterionModal()">×</span>
+            <h3>Add New Marking Criterion</h3>
+            <label for="new-criterion-name">Criterion Name:</label>
+            <input type="text" id="new-criterion-name" class="modal-input" placeholder="e.g., Clarity, Accuracy (out of 10)">
+            <label for="new-criterion-initial-score">Initial Score (optional):</label>
+            <input type="number" id="new-criterion-initial-score" class="modal-input" placeholder="e.g., 0">
+            <button onclick="confirmAddCriterion()">Add Criterion</button>
+            <input type="hidden" id="modal-question-id-holder"> <!-- To know which question to add to -->
+        </div>
+    </div>
+
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-firestore.js"></script>
+    <script src="firebase-config.js"></script>
+
+    <script>
+        // Configuration comes from firebase-config.js (see firebase-config.example.js).
+        const firebaseConfig = window.FIREBASE_CONFIG;
+
+        let db;
+        try {
+            if (!firebaseConfig || !firebaseConfig.apiKey || firebaseConfig.apiKey.includes("YOUR_")) {
+                throw new Error("Firebase web config is missing. Copy firebase-config.example.js to firebase-config.js and fill in your project values.");
+            }
+            if (!firebase.apps.length) {
+                firebase.initializeApp(firebaseConfig);
+            }
+            db = firebase.firestore();
+            console.log("Firebase initialized successfully.");
+            window.onload = () => {
+                showSubmissionsList(); // Initial view
+                updateAnalytics(); // Initial analytics load
+            };
+        } catch (error) {
+            console.error("Error initializing Firebase:", error);
+            const submissionsListDiv = document.getElementById('submissions-list');
+            if (submissionsListDiv) submissionsListDiv.innerHTML = `<div class="error">Error initializing Firebase: ${error.message}. Please check your console and Firebase configuration. Ensure you have replaced placeholder values.</div>`;
+            else console.error("Submissions list div not found during Firebase init error.");
+        }
+
+        // --- Global State for Filters/Sorting ---
+        let currentFilters = {
+            studentName: '',
+            paperName: '',
+            status: 'all'
+        };
+        let currentSort = {
+            field: 'lastUpdated',
+            direction: 'desc'
+        };
+        let currentOpenSubmissionId = null;
+
+        // --- UI Navigation ---
+        function showSubmissionsList() {
+            document.getElementById('submissions-list-container').style.display = 'block';
+            document.getElementById('submission-details-container').style.display = 'none';
+            document.getElementById('analytics-container').style.display = 'block'; // Show analytics with list
+            currentOpenSubmissionId = null;
+            renderSubmissions();
+            updateAnalytics();
+        }
+
+        function showSubmissionDetails() {
+            document.getElementById('submissions-list-container').style.display = 'none';
+            document.getElementById('submission-details-container').style.display = 'block';
+            document.getElementById('analytics-container').style.display = 'none'; // Hide analytics when viewing details
+        }
+
+        // --- Filter and Sort Logic ---
+        function applyFiltersAndSort() {
+            currentFilters.studentName = document.getElementById('filter-student-name').value.trim().toLowerCase();
+            currentFilters.paperName = document.getElementById('filter-paper-name').value.trim().toLowerCase();
+            currentFilters.status = document.getElementById('filter-status').value;
+
+            const sortBy = document.getElementById('sort-by').value.split('_');
+            currentSort.field = sortBy[0];
+            currentSort.direction = sortBy[1];
+            renderSubmissions();
+        }
+
+        function resetFiltersAndSort() {
+            document.getElementById('filter-student-name').value = '';
+            document.getElementById('filter-paper-name').value = '';
+            document.getElementById('filter-status').value = 'all';
+            document.getElementById('sort-by').value = 'lastUpdated_desc';
+            applyFiltersAndSort(); // This will reset currentFilters and currentSort via its own logic
+        }
+
+        // --- Analytics ---
+        async function updateAnalytics() {
+            if (!db) return;
+            try {
+                const submissionsSnapshot = await db.collection('submissions').get();
+                let totalSubmissions = submissionsSnapshot.size;
+                let needsFeedbackCount = 0;
+                let fullyGradedCount = 0;
+
+                for (const doc of submissionsSnapshot.docs) {
+                    const submission = doc.data();
+                    let isGraded = true; // Assume graded unless a question needs feedback
+                    let hasAnyFeedback = false;
+
+                    const questionsSnapshot = await db.collection('submissions').doc(doc.id).collection('questions').get();
+                    if (questionsSnapshot.empty) {
+                        isGraded = false; // No questions, can't be graded
+                    } else {
+                        questionsSnapshot.forEach(qDoc => {
+                            const qData = qDoc.data();
+                            // Consider graded if it has a comment OR any marks
+                            const hasComment = qData.teacherComment && qData.teacherComment.trim() !== '';
+                            const hasMarks = qData.marks && Object.keys(qData.marks).length > 0;
+                            if (!hasComment && !hasMarks) {
+                                isGraded = false;
+                            }
+                            if (hasComment || hasMarks) {
+                                hasAnyFeedback = true;
+                            }
+                        });
+                    }
+                    
+                    if (isGraded && hasAnyFeedback) {
+                        fullyGradedCount++;
+                    } else if (!isGraded || !hasAnyFeedback) { // If not fully graded or no feedback at all on any question
+                        needsFeedbackCount++;
+                    }
+                }
+                
+                document.getElementById('total-submissions-count').textContent = totalSubmissions;
+                document.getElementById('needs-feedback-count').textContent = needsFeedbackCount;
+                document.getElementById('fully-graded-count').textContent = fullyGradedCount;
+
+            } catch (error) {
+                console.error("Error updating analytics:", error);
+            }
+        }
+
+
+        // --- Render Submissions List ---
+        async function renderSubmissions() {
+            if (!db) {
+                console.error("Firestore DB not initialized for renderSubmissions.");
+                return;
+            }
+            const submissionsListDiv = document.getElementById('submissions-list');
+            submissionsListDiv.innerHTML = '<div class="loading">Loading submissions...</div>';
+
+            try {
+                let query = db.collection('submissions');
+
+                // Apply sorting
+                query = query.orderBy(currentSort.field, currentSort.direction);
+                // Note: Firestore requires an index for most composite queries if you combine orderBy with where on different fields.
+                // For simplicity, filtering by studentName/paperName will be client-side for now if combined with status filter.
+                // For server-side filtering, you might need more complex query logic or simpler filters.
+
+                const submissionsSnapshot = await query.get();
+
+                if (submissionsSnapshot.empty && !(currentFilters.studentName || currentFilters.paperName || currentFilters.status !== 'all')) {
+                    submissionsListDiv.innerHTML = 'No submissions yet.';
+                    return;
+                }
+
+                submissionsListDiv.innerHTML = ''; // Clear loading
+                let displayedCount = 0;
+
+                for (const doc of submissionsSnapshot.docs) {
+                    const submission = doc.data();
+                    const submissionId = doc.id;
+
+                    // Client-side filtering (can be less efficient for large datasets)
+                    if (currentFilters.studentName && !(submission.studentName || '').toLowerCase().includes(currentFilters.studentName)) continue;
+                    if (currentFilters.paperName && !(submission.paperName || '').toLowerCase().includes(currentFilters.paperName)) continue;
+
+                    let submissionStatus = 'needs_feedback'; // Default
+                    let isFullyGraded = true;
+                    let hasAnyFeedback = false;
+                    const questionsSnapshot = await db.collection('submissions').doc(submissionId).collection('questions').get();
+                    
+                    if (questionsSnapshot.empty) {
+                        isFullyGraded = false;
+                    } else {
+                        questionsSnapshot.forEach(qDoc => {
+                            const qData = qDoc.data();
+                            const hasComment = qData.teacherComment && qData.teacherComment.trim() !== '';
+                            const hasMarks = qData.marks && Object.keys(qData.marks).length > 0;
+                            if (!hasComment && !hasMarks) {
+                                isFullyGraded = false;
+                            }
+                            if (hasComment || hasMarks) hasAnyFeedback = true;
+                        });
+                    }
+
+                    if (isFullyGraded && hasAnyFeedback) submissionStatus = 'graded';
+                    else submissionStatus = 'needs_feedback';
+
+
+                    if (currentFilters.status !== 'all' && currentFilters.status !== submissionStatus) continue;
+
+                    const submissionItemDiv = document.createElement('div');
+                    submissionItemDiv.classList.add('submission-item');
+                    submissionItemDiv.classList.add(submissionStatus === 'graded' ? 'graded' : 'needs-attention');
+                    submissionItemDiv.onclick = () => loadSubmissionDetails(submissionId);
+
+                    const timestamp = submission.lastUpdated ? submission.lastUpdated.toDate().toLocaleString() : 'N/A';
+                    submissionItemDiv.innerHTML = `
+                        <strong>${submission.studentName || 'Unknown Student'}</strong> - ${submission.paperName || 'Unknown Paper'}
+                        <small>(${timestamp})</small>
+                        <span style="float: right; font-weight: bold; color: ${submissionStatus === 'graded' ? '#28a745' : '#ffc107'};">
+                            ${submissionStatus === 'graded' ? 'Graded' : 'Needs Feedback'}
+                        </span>
+                    `;
+                    submissionsListDiv.appendChild(submissionItemDiv);
+                    displayedCount++;
+                }
+                if (displayedCount === 0) {
+                     submissionsListDiv.innerHTML = 'No submissions match the current filters.';
+                }
+
+            } catch (error) {
+                console.error("Error fetching submissions: ", error);
+                submissionsListDiv.innerHTML = `<div class="error">Error loading submissions: ${error.message}</div>`;
+            }
+        }
+
+
+        // --- Render Submission Details (Questions, Feedback, Marks) ---
+        async function loadSubmissionDetails(submissionId) {
+            if (!db) {
+                console.error("Firestore DB not initialized.");
+                return;
+            }
+            currentOpenSubmissionId = submissionId;
+            showSubmissionDetails(); // Switch view
+
+            const detailsTitle = document.getElementById('submission-details-title');
+            const questionsListDiv = document.getElementById('questions-list');
+
+            questionsListDiv.innerHTML = '<div class="loading">Loading questions...</div>';
+            detailsTitle.textContent = 'Loading details...';
+
+            try {
+                const submissionDoc = await db.collection('submissions').doc(submissionId).get();
+                if (!submissionDoc.exists) {
+                    detailsTitle.textContent = `Submission Not Found: ${submissionId}`;
+                    questionsListDiv.innerHTML = '';
+                    return;
+                }
+
+                const submission = submissionDoc.data();
+                detailsTitle.textContent = `${submission.studentName || 'Unknown Student'} - ${submission.paperName || 'Unknown Paper'}`;
+
+                const questionsSnapshot = await submissionDoc.ref.collection('questions').orderBy('questionNumber').get();
+                if (questionsSnapshot.empty) {
+                    questionsListDiv.innerHTML = 'No questions found for this submission.';
+                    return;
+                }
+
+                questionsListDiv.innerHTML = ''; // Clear loading
+
+                questionsSnapshot.forEach(qDoc => {
+                    const question = qDoc.data();
+                    const questionId = qDoc.id; // Firestore doc ID for the question
+
+                    const questionDiv = document.createElement('div');
+                    questionDiv.classList.add('question');
+                    questionDiv.dataset.questionId = questionId; // Use Firestore doc ID
+
+                    let studentResponseHTML = 'No response submitted.';
+                    if (question.studentResponse) {
+                        // Simple line numbering
+                        const lines = question.studentResponse.split('\n');
+                        const numberedLines = lines.map((line, index) => `<span class="line-number">${index + 1}.</span> ${line}`).join('\n');
+                        studentResponseHTML = `<div class="student-response-text">${numberedLines}</div>`;
+                    } else {
+                         studentResponseHTML = `<div class="student-response-text"><em>No response submitted.</em></div>`;
+                    }
+
+
+                    questionDiv.innerHTML = `
+                        <h4>Question ${question.questionNumber || questionId}</h4>
+                        <p><strong>Text:</strong></p>
+                        <div class="student-response-text" style="background-color: #e9ecef;">${question.questionText ? question.questionText.replace(/\n/g, '<br>') : 'No question text available.'}</div>
+                        <p><strong>Student Response:</strong></p>
+                        ${studentResponseHTML}
+                        <p><strong>Teacher Comment:</strong></p>
+                        <textarea class="feedback-textarea" data-question-id="${questionId}" placeholder="Add feedback here...">${question.teacherComment || ''}</textarea>
+                        <div class="marks-section" id="marks-section-${questionId}">
+                            <h4>Marks</h4>
+                            <div id="marks-criteria-list-${questionId}"></div>
+                            <button class="add-criterion-btn" onclick="openAddCriterionModal('${questionId}')">Add Mark Criterion</button>
+                        </div>
+                    `;
+                    questionsListDiv.appendChild(questionDiv);
+                    renderMarksForQuestion(questionId, question.marks || {});
+                });
+
+            } catch (error) {
+                console.error(`Error fetching details for submission ${submissionId}:`, error);
+                detailsTitle.textContent = `Error loading submission details.`;
+                questionsListDiv.innerHTML = `<div class="error">Error loading details: ${error.message}</div>`;
+            }
+        }
+
+        function renderMarksForQuestion(questionId, marks) {
+            const marksListDiv = document.getElementById(`marks-criteria-list-${questionId}`);
+            marksListDiv.innerHTML = ''; // Clear existing
+            for (const criterionName in marks) {
+                if (marks.hasOwnProperty(criterionName)) {
+                    const score = marks[criterionName];
+                    const criterionDiv = document.createElement('div');
+                    criterionDiv.classList.add('mark-criterion');
+                    criterionDiv.innerHTML = `
+                        <label for="mark-${questionId}-${criterionName}">${criterionName}:</label>
+                        <input type="number" id="mark-${questionId}-${criterionName}" value="${score}" data-criterion-name="${criterionName}" placeholder="Score">
+                        <button class="remove-criterion-btn" onclick="removeCriterion('${questionId}', '${criterionName}')">×</button>
+                    `;
+                    marksListDiv.appendChild(criterionDiv);
+                }
+            }
+        }
+
+        // --- Manage Marking Criteria ---
+        let criterionModalCallback = null; // To store which question we are adding to
+
+        function openAddCriterionModal(questionId) {
+            document.getElementById('new-criterion-name').value = '';
+            document.getElementById('new-criterion-initial-score').value = '';
+            document.getElementById('modal-question-id-holder').value = questionId;
+            document.getElementById('addCriterionModal').style.display = 'block';
+            document.getElementById('new-criterion-name').focus();
+        }
+
+        function closeCriterionModal() {
+            document.getElementById('addCriterionModal').style.display = 'none';
+        }
+
+        function confirmAddCriterion() {
+            const questionId = document.getElementById('modal-question-id-holder').value;
+            const criterionName = document.getElementById('new-criterion-name').value.trim();
+            const initialScore = document.getElementById('new-criterion-initial-score').value;
+
+            if (!criterionName) {
+                alert("Criterion name cannot be empty.");
+                return;
+            }
+
+            // Check if criterion already exists for this question (visual check, not from DB)
+            const existingInputs = document.querySelectorAll(`#marks-criteria-list-${questionId} input[data-criterion-name]`);
+            for (let input of existingInputs) {
+                if (input.dataset.criterionName.toLowerCase() === criterionName.toLowerCase()) {
+                    alert(`Criterion "${criterionName}" already exists for this question.`);
+                    return;
+                }
+            }
+            
+            const marksListDiv = document.getElementById(`marks-criteria-list-${questionId}`);
+            const criterionDiv = document.createElement('div');
+            criterionDiv.classList.add('mark-criterion');
+            criterionDiv.innerHTML = `
+                <label for="mark-${questionId}-${criterionName.replace(/\s+/g, '-')}">${criterionName}:</label>
+                <input type="number" id="mark-${questionId}-${criterionName.replace(/\s+/g, '-')}" value="${initialScore || ''}" data-criterion-name="${criterionName}" placeholder="Score">
+                <button class="remove-criterion-btn" onclick="removeCriterion('${questionId}', '${criterionName}')">×</button>
+            `;
+            marksListDiv.appendChild(criterionDiv);
+            closeCriterionModal();
+        }
+
+        function removeCriterion(questionId, criterionName) {
+            // This removes it from the UI. The save function will persist this.
+            const marksListDiv = document.getElementById(`marks-criteria-list-${questionId}`);
+            const inputs = marksListDiv.querySelectorAll(`input[data-criterion-name="${criterionName}"]`);
+            if (inputs.length > 0) {
+                inputs[0].closest('.mark-criterion').remove();
+            }
+        }
+
+        // --- Save Feedback and Marks ---
+        async function saveAllFeedbackAndMarks() {
+            if (!db || !currentOpenSubmissionId) {
+                console.error("DB not initialized or no submission open.");
+                alert("Error: Cannot save. No submission is currently open or database connection issue.");
+                return;
+            }
+
+            const questionsDivs = document.querySelectorAll('#questions-list .question');
+            if (questionsDivs.length === 0) {
+                alert("No questions found to save feedback for.");
+                return;
+            }
+
+            const batch = db.batch();
+            let changesMade = false;
+
+            for (const qDiv of questionsDivs) {
+                const questionId = qDiv.dataset.questionId;
+                const commentTextarea = qDiv.querySelector(`textarea[data-question-id="${questionId}"]`);
+                const newComment = commentTextarea ? commentTextarea.value : ''; // No trim, preserve spaces
+
+                const marks = {};
+                const markInputs = qDiv.querySelectorAll(`#marks-criteria-list-${questionId} input[type="number"]`);
+                markInputs.forEach(input => {
+                    const criterionName = input.dataset.criterionName;
+                    // Only add if value is not empty, or handle as 0 if that's preferred
+                    if (input.value.trim() !== "") {
+                         marks[criterionName] = parseFloat(input.value) || 0; // Ensure it's a number
+                    }
+                });
+
+                const questionRef = db.collection('submissions').doc(currentOpenSubmissionId).collection('questions').doc(questionId);
+                const updateData = {
+                    teacherComment: newComment,
+                    marks: marks,
+                    lastFeedbackTimestamp: firebase.firestore.FieldValue.serverTimestamp()
+                };
+                batch.update(questionRef, updateData);
+                changesMade = true;
+            }
+
+            if (!changesMade) {
+                alert("No changes detected to save.");
+                return;
+            }
+
+            try {
+                await batch.commit();
+                // Update the main submission document's lastUpdated timestamp
+                await db.collection('submissions').doc(currentOpenSubmissionId).update({
+                    lastUpdated: firebase.firestore.FieldValue.serverTimestamp()
+                });
+
+                alert('Feedback and marks saved successfully!');
+                // Optionally, re-render details or go back to list
+                loadSubmissionDetails(currentOpenSubmissionId); // Refresh to show saved data consistently
+                updateAnalytics(); // Update analytics after saving
+            } catch (error) {
+                console.error("Error saving feedback and marks:", error);
+                alert(`Error saving: ${error.message}`);
+            }
+        }
+        // Close modal if user clicks outside of it
+        window.onclick = function(event) {
+            const modal = document.getElementById('addCriterionModal');
+            if (event.target == modal) {
+                closeCriterionModal();
+            }
+        }
+
+    </script>
+</body>
+</html>

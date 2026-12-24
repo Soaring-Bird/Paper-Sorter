@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block title %}Practice Set Review{% endblock %}
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="text-center mb-8">
+        <h2 class="text-4xl font-bold text-gray-800">Practice Set Review</h2>
+        <p class="text-gray-600 mt-2">Compare your responses with the model answers and take notes on what you've learned.</p>
+    </div>
+
+    <!-- Summary -->
+    <div class="segment p-6 mb-8 text-center">
+        <h3 class="text-xl font-semibold text-gray-700">Session Summary</h3>
+        <p class="text-gray-600 mt-2">
+            You answered <strong class="text-blue-600">{{ answered_count }}</strong> out of <strong class="text-blue-600">{{ total_questions }}</strong> questions.
+        </p>
+        <div class="mt-6">
+            <a href="{{ url_for('practice_setup') }}" class="btn btn-primary px-8 py-2">
+                <i class="fa-solid fa-redo mr-2"></i>Start a New Practice Set
+            </a>
+        </div>
+    </div>
+
+    <!-- Detailed Question Review -->
+    <div class="space-y-6">
+        <h3 class="text-2xl font-bold text-gray-800 text-center mb-4">Detailed Review</h3>
+        {% for result in results %}
+        <div class="segment">
+            <!-- Question Header -->
+            <div class="flex justify-between items-start gap-4 border-b pb-4 mb-4">
+                <div>
+                    <a href="{{ url_for('questions', id=result.question.qn_id) }}" target="_blank" class="font-bold text-lg text-gray-800 hover:text-blue-600">
+                       {{ result.question.creator }} {{ result.question.yr }} - Question {{ result.question.question_no }}
+                    </a>
+                    <p class="text-sm text-gray-500 mt-1">{{ result.question.module }}.{{ result.question.iq }} - {{ result.question.keywords }}</p>
+                </div>
+                <button class="btn btn-secondary-outline open-notes-modal-btn flex-shrink-0" data-modal-id="notes-modal-{{ result.question.qn_id }}">
+                    <i class="fa-solid fa-note-sticky mr-1"></i> Add/Edit Notes
+                </button>
+            </div>
+
+            <!-- Side-by-Side Comparison -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Your Response -->
+                <div class="space-y-2">
+                    <h4 class="font-semibold text-gray-800">Your Response:</h4>
+                    <div class="p-3 bg-gray-50 border rounded-md text-sm min-h-[100px] whitespace-pre-wrap font-mono">
+                        {{ result.user_answer if result.user_answer else 'No answer provided.' }}
+                    </div>
+                </div>
+
+                <!-- Model Answer -->
+                <div class="space-y-2">
+                    <h4 class="font-semibold text-gray-800">Model Answer:</h4>
+                    <div class="p-3 bg-blue-50 border border-blue-200 rounded-md text-sm min-h-[100px]">
+                        {% if result.question.has_answer_image %}
+                            <a href="{{ url_for('send_paper_file', path=result.question.answer_im_path) }}" target="_blank" title="Click to open full image">
+                                <img src="{{ url_for('send_paper_file', path=result.question.answer_im_path) }}" alt="Model Answer Image" class="w-full h-auto object-contain rounded-md border">
+                            </a>
+                        {% elif result.question.has_answer_ocr %}
+                            <p class="whitespace-pre-wrap">{{ result.question.answer_txt_content }}</p>
+                        {% else %}
+                            <p class="text-gray-500">No model answer is available for this question.</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Hidden Notes Modal for this question -->
+        <div id="notes-modal-{{ result.question.qn_id }}" class="custom-modal-overlay">
+            <div class="custom-modal-content">
+                <button class="custom-modal-close-btn" data-modal-id="notes-modal-{{ result.question.qn_id }}">×</button>
+                <h3 class="text-xl font-semibold mb-4 text-gray-800">Notes for Q{{ result.question.question_no }}</h3>
+                <form method="POST" action="{{ url_for('save_notes') }}">
+                    <input type="hidden" name="qn_id" value="{{ result.question.qn_id }}">
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Tips for Answering:</label>
+                            <textarea name="tips" class="mt-1 notes-area" placeholder="...">{{ result.notes.tips or '' }}</textarea>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Mistakes to Avoid / Learnings:</label>
+                            <textarea name="mistakes" class="mt-1 notes-area" placeholder="...">{{ result.notes.mistakes or '' }}</textarea>
+                        </div>
+                    </div>
+                    <div class="mt-6 flex justify-end gap-3">
+                        <button type="button" class="btn btn-secondary-outline close-notes-modal-btn" data-modal-id="notes-modal-{{ result.question.qn_id }}">Cancel</button>
+                        <button type="submit" class="btn btn-primary"><i class="fa-solid fa-save mr-1"></i>Save Notes</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    // This is the same robust modal logic from your other pages.
+    // It finds all modals on this page and teleports them to the end of the body.
+    document.querySelectorAll('.custom-modal-overlay').forEach(modal => {
+        document.body.appendChild(modal);
+    });
+
+    function openModal(modalId) {
+        const modal = document.getElementById(modalId);
+        if (modal) {
+            modal.classList.add('open');
+            document.body.classList.add('overflow-hidden');
+            modal.querySelectorAll('textarea.notes-area').forEach(adjustTextareaHeight);
+        }
+    }
+
+    function closeModal(modalId) {
+        const modal = document.getElementById(modalId);
+        if (modal) {
+            modal.classList.remove('open');
+            // Only remove body class if no other modals are open
+            if (document.querySelectorAll('.custom-modal-overlay.open').length === 0) {
+                document.body.classList.remove('overflow-hidden');
+            }
+        }
+    }
+
+    document.querySelectorAll('.open-notes-modal-btn').forEach(button => {
+        button.addEventListener('click', () => openModal(button.dataset.modalId));
+    });
+    document.querySelectorAll('.close-notes-modal-btn').forEach(button => {
+        button.addEventListener('click', () => closeModal(button.dataset.modalId));
+    });
+    document.querySelectorAll('.custom-modal-overlay').forEach(overlay => {
+        overlay.addEventListener('click', (event) => {
+            if (event.target === overlay) closeModal(overlay.id);
+        });
+    });
+
+    function adjustTextareaHeight(textarea) {
+        if (textarea && textarea.offsetParent !== null) {
+            textarea.style.height = 'auto';
+            textarea.style.height = (textarea.scrollHeight + 2) + 'px';
+        }
+    }
+    document.querySelectorAll('textarea.notes-area').forEach(textarea => {
+        adjustTextareaHeight(textarea);
+        textarea.addEventListener('input', () => adjustTextareaHeight(textarea));
+    });
+});
+</script>
+{% endblock %}

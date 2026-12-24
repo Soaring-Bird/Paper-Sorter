@@ -1,0 +1,447 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: Arial, sans-serif;
+}
+body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    background-color: #dfe0ff; 
+    color: #333;
+}
+
+p {
+    padding-top: 10px;
+    white-space: pre-line;
+}
+
+header {
+    background-color: #333;
+    color: #fff;
+    padding: 10px;
+    width: 100%;
+    text-align: center;
+}
+
+nav a {
+    color: #fff;
+    text-decoration: none;
+    margin: 0 10px;
+}
+
+main {
+    width: 60vw;
+    padding: 20px;
+    background-color: #fff;
+    margin-top: 20px;
+    border-radius: 5px;
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+    overflow-y: auto;
+    height: 75vh;
+    position: relative;
+}
+h1 {
+    text-decoration:none;
+    color: lightskyblue;
+}
+
+.button {
+    display: inline-block;
+    padding: 10px 15px;
+    color: #333;
+    background-color: #eee;
+    border-radius: 5px;
+    text-decoration: none;
+    margin-top: 10px;
+
+}
+
+footer {
+    background-color: #333;
+    color: #fff;
+    padding: 10px;
+    width: 100%;
+    text-align: center;
+    position: fixed;
+    bottom: 0;
+}
+.menu-toggle {
+    background-color: transparent;
+    color: white;
+    font-size: 20px;
+    border: none;
+    cursor: pointer;
+    position: fixed;
+    top: 5px;
+    left: 20px;
+}
+.popup-menu {
+    position: fixed;
+    margin-top: 60px;
+    left: 0px;
+    width: 250px;
+    height: 80%;
+    display: none;
+    align-items: left;
+    justify-content: left;
+    z-index: 10000;
+}
+
+.popup-menu.show {
+    display: flex;
+}
+
+.popup-content {
+    background-color: #ffffff;
+    padding: 2rem;
+    border-radius: 8px;
+    width: 80%;
+    max-width: 300px;
+    text-align: center;
+    position: relative;
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.2);
+}
+
+.popup-content nav {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    margin-top: 1rem;
+}
+
+ul {
+    list-style-type: none;
+    padding: 0;
+}
+li{
+    text-align: left;
+    display: block;
+    background-color: rgb(200, 215, 243);
+    padding: 10px;
+    border: 1px solid #ddd;
+    margin-bottom: 5px;
+}
+form{
+    margin-bottom: 20px;
+}
+
+input {
+    padding: 3px;
+    margin-top: 6px;
+    font-size: 12px;
+    text-align: center;
+    display: block;
+}
+
+button {
+    margin-top: 10px;
+    padding: 3px 3px;
+    font-size: 13px;
+    display: block;
+    border: none;
+    border-radius: 5px;
+    background-color: lightgreen;
+    color:black;
+    cursor: pointer;
+    text-align: left;
+}
+
+h3{
+    margin-bottom: 10px;
+    margin-top: 10px;
+}
+h2{
+    margin-bottom: 20px;
+}
+
+a.nlink:link, a.nlink:visited, a.nlink:hover, a.nlink:active {
+    color: inherit;
+    text-decoration: none;
+}
+
+li{
+    text-align: left;
+    display: block;
+    background-color: rgb(200, 215, 243);
+    padding: 10px;
+    border: 1px solid #ddd;
+    margin-bottom: 5px;
+}
+
+
+.left {
+    text-align: left;
+}
+.mg-item {
+    list-style: none;
+    padding: 10px;
+    border: 1px solid #ddd;
+    margin-bottom: 5px;
+}
+
+.clickable-image.selected {
+    border: 2px solid teal;
+    background-color: #f0f8ff;
+}
+
+.container {
+    position: absolute;
+    left: 90vw;
+    top: 55vh;
+    transform: translate(-50%, -50%);
+}
+  
+#outerCircle {
+    stroke-dashoffset: 200;
+    stroke-dasharray: 200;
+    transform: rotate(-105deg) translate(-673px, -237px);
+    visibility: hidden;
+    transition: all 2.0s;
+    transition-delay: 1.5s;
+    background-color: blue;
+  }
+  
+#outerCircle.active {
+    stroke-dashoffset: 0;
+    visibility: visible;
+    transition: 2.0s;
+}
+  
+#borderPath {
+    stroke-dashoffset: 879;
+    stroke-dasharray: 878;
+    visibility: hidden;
+    transition: 2.0s;
+}
+  
+#borderPath.active {
+    stroke-dashoffset: 0;
+    transition: 2.0s;
+    visibility: visible;
+    transition-delay: 0.7s;
+}
+  
+#textGroup {
+    opacity: 0;
+    transition: 2.0s;
+}
+  
+#textGroup.active {
+    opacity: 100;
+    transition: 3.0s;
+}
+
+.invisible {
+    opacity: 0 !important;
+    transition: opacity linear 0.2s;
+    pointer-events: none !important;
+}
+text{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    background-color: #dfe0ff; 
+    color: #333;
+    font-weight: bold;
+}
+
+textarea{
+    min-height: 200px;
+}
+
+.base-timer {
+    position: fixed;
+    width: 150px;
+    height: 150px;
+    top:90px;
+    right:60px
+}
+  
+.base-timer__svg {
+    transform: scaleX(-1);
+}
+  
+.base-timer__circle {
+    fill: none;
+    stroke: none;
+}
+  
+.base-timer__path-elapsed {
+    stroke-width: 7px;
+    stroke: grey;
+}
+  
+.base-timer__path-remaining {
+    stroke-width: 7px;
+    stroke-linecap: round;
+    transform: rotate(90deg);
+    transform-origin: center;
+    transition: 1s linear all;
+    fill-rule: nonzero;
+    stroke: currentColor;
+}
+  
+.base-timer__path-remaining.green {
+    color: rgb(65, 184, 131);
+}
+  
+.base-timer__path-remaining.orange {
+    color: orange;
+}
+  
+.base-timer__path-remaining.red {
+    color: red;
+}
+.base-timer__label {
+    position: absolute;
+    width: 150px;
+    height: 150px;
+    top: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 30px;
+}
+.fixed-controls {
+    width: max-content !important;
+    position: fixed;
+    top: 300px;
+    right: 60px;
+    text-align: center;
+    z-index: 1000;
+}
+
+.ui.modal {
+    position: fixed !important;
+    top: 50% !important;
+    left: 50% !important;
+    width: 50%; 
+    max-width: 600px; 
+    z-index: 1050; 
+    overflow: auto;
+}
+
+.ui.modal.special{
+    position: fixed !important;
+    top: 50% !important;
+    left: 50% !important;
+    width: 50%; 
+    max-width: 600px; 
+    z-index: 1050; 
+    overflow: auto;
+    transform: translate(-50%, -50%) !important;
+}
+
+.description textarea {
+    resize: vertical;
+    overflow: hidden; 
+    min-height: 100px; 
+    width: 100%; 
+    box-sizing: border-box; 
+}
+
+#ai-feedback-section {
+    background-color: #f8ffff;
+    border: 1px solid #a9d5de;
+}
+
+#ai-feedback-content .comment {
+    padding: 0.5em 0;
+    border-bottom: 1px solid rgba(34,36,38,.15);
+}
+
+#ai-feedback-content .comment:last-child {
+    border-bottom: none;
+}
+/* --- Countdown Styles --- */
+#countdown-container {
+    position: fixed; 
+    z-index: 900;
+    background-color: #0E6EB8;
+    color: #fff;
+    padding: 8px 12px;
+    border-radius: 5px;
+    font-family: 'Varela Round', sans-serif;
+    font-size: 0.9em;
+    text-align: right;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+    cursor: default;
+    min-width: 180px; 
+}
+
+/* Style for the drag handle */
+.drag-handle {
+    position: absolute;
+    top: 2px;
+    left: 5px; /* Position top-left */
+    cursor: grab; /* Indicate draggability */
+    color: #ccc;
+    font-size: 1.2em;
+    padding: 0 3px;
+    user-select: none; /* Prevent text selection during drag */
+    -webkit-user-select: none;
+    -ms-user-select: none;
+}
+.drag-handle:active {
+    cursor: grabbing; /* Cursor while dragging */
+}
+
+.countdown-timer { margin-bottom: 5px; }
+.countdown-timer:last-child { margin-bottom: 0; }
+.countdown-label { display: block; font-size: 0.8em; color: #ffffff; margin-bottom: 2px; }
+.countdown-value { display: block; font-weight: bold; font-size: 1.1em; white-space: nowrap; }
+/* Dashboard Popup Styling */
+/* Dashboard Popup Styling */
+/* Dashboard Popup Styling (Use corrected version from Solution 1) */
+/* Dashboard Popup Styling (The Shell) */
+/* Dashboard Popup Styling */
+.dashboard-popup {
+    display: none; /* Hidden by default */
+    position: fixed; /* Position relative to viewport */
+    top: -10vh;    /* Start 5% from the viewport top */
+    bottom: 10vh; /* End 5% from the viewport bottom (Implicit height = 90vh) */
+    left: 30%; /* Start at the horizontal center */
+    transform: translateX(-50%); /* Shift left by half its own width */
+    width: 75vw; /* Set the desired width */
+    background-color: #f6feff !important;
+    border: 1px solid #B2EBF2;
+    box-shadow: 0 5px 15px rgba(0, 128, 128, 0.2);
+    z-index: 10000;
+    padding: 20px;
+    border-radius: 8px;
+    box-sizing: border-box; /* Include padding in height/width calculations */
+}
+
+.dashboard-popup.visible {
+    display: block;
+}
+
+/* --- Keep Chart Container & Canvas Styles --- */
+/* Style the wrapper */
+.chart-container {
+    position: relative;
+    height: 200px; /* Keep your desired chart height */
+    width: 100%;
+}
+
+/* Let canvas fill the wrapper */
+.chart-container canvas {
+    display: block;
+    box-sizing: border-box;
+    max-width: 100%;
+    max-height: 100%;
+    width: 100%;
+    height: 100%;
+}
+
+#progress-bar {
+    margin-top: 20px;
+}
+
+#progress-bar .bar {
+    background-color: #008080 !important; /* Teal (Primary Chart Teal Border color) */
+}

@@ -1,0 +1,325 @@
+{% extends "base.html" %}
+{% block title %}My Responses - Paper Sorter{% endblock %}
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="flex justify-between items-center mb-6">
+        <h1 class="text-3xl font-bold text-gray-800">My Submitted Responses</h1>
+        {# Optional: Add a filter or sort button here in the future if needed #}
+    </div>
+
+    {% if responses_data %}
+        <div class="space-y-8">
+            {% for item_group in responses_data %}
+                {% set question = item_group.question_meta %}
+                {% set response_versions = item_group.responses_versions %}
+                {% set current_response_version = response_versions[0] %} {# Latest response by default #}
+                {% set notes = item_group.notes %}
+
+                <div class="segment response-group-item" data-qn-id="{{ question.qn_id }}">
+                    <!-- Question Header -->
+                    <div class="border-b border-gray-200 pb-4 mb-4">
+                        <div class="flex justify-between items-start gap-4">
+                            <h2 class="text-2xl font-bold text-gray-800">
+                                <a href="{{ url_for('questions', id=question.qn_id) }}" class="hover:text-blue-600 transition-colors" title="View question details page">
+                                    {{ question.creator }} {{ question.yr }} {{ question.task }} - Question {{ question.question_no }}
+                                </a>
+                            </h2>
+                            <button class="btn btn-secondary-outline open-notes-modal-btn flex-shrink-0" data-modal-id="notes-modal-{{ question.qn_id }}">
+                                <i class="fa-solid fa-note-sticky mr-1"></i> Notes
+                            </button>
+                        </div>
+                        <div class="flex flex-wrap gap-2 mt-3">
+                            <span class="bg-blue-100 text-blue-800 text-xs font-medium px-2.5 py-0.5 rounded-full">
+                                Keywords: {{ question.keywords }}
+                            </span>
+                            <span class="bg-indigo-100 text-indigo-800 text-xs font-medium px-2.5 py-0.5 rounded-full">
+                                Classification: {{ question.module }}.{{ question.iq }}
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Main Content Area: Two-Panel Grid -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <!-- Left Panel: Question Image -->
+                        <div class="bg-gray-50 p-2 rounded-lg border overflow-y-auto max-h-[65vh]">
+                            {% if question.im_path %}
+                                <img src="{{ url_for('send_paper_file', path=question.im_path) }}" alt="Question Image" class="w-full h-auto object-contain">
+                            {% else %}
+                                <p class="text-gray-500 p-4">No image available for this question.</p>
+                            {% endif %}
+                        </div>
+
+                        <!-- Right Panel: Response Area -->
+                        <div class="flex flex-col">
+                            <div class="flex justify-between items-center mb-2">
+                                <div class="text-sm font-bold text-gray-700">
+                                    Your Response
+                                    <span class="current-response-timestamp ml-2 text-xs font-medium text-gray-500">
+                                        Submitted: {{ current_response_version.submitted_at[:16].replace('T', ' ') if current_response_version.submitted_at else 'N/A' }}
+                                    </span>
+                                </div>
+                                {% if response_versions|length > 1 %}
+                                <div class="flex items-center gap-1 response-nav-buttons">
+                                    <button class="prev-response-btn text-gray-500 hover:text-blue-600 disabled:text-gray-300 disabled:cursor-not-allowed px-2 py-1 rounded-md transition-colors" title="Previous version (older)">
+                                        <i class="fa-solid fa-chevron-left"></i>
+                                    </button>
+                                    <button class="next-response-btn text-gray-500 hover:text-blue-600 disabled:text-gray-300 disabled:cursor-not-allowed px-2 py-1 rounded-md transition-colors" title="Next version (newer)">
+                                        <i class="fa-solid fa-chevron-right"></i>
+                                    </button>
+                                </div>
+                                {% endif %}
+                            </div>
+
+                            <form method="POST" action="{{ url_for('update_response') }}" class="update-response-form flex flex-col flex-grow">
+                                <input type="hidden" name="response_id" value="{{ current_response_version.response_id }}" class="current-response-id-input">
+                                <textarea name="updated_response" class="w-full p-2 border border-gray-300 rounded-md text-sm resize-y flex-grow min-h-[200px] response-edit-area current-response-text-input">{{ current_response_version.response }}</textarea>
+                                <div class="flex items-center gap-2 mt-4">
+                                    <button type="submit" class="btn btn-primary"><i class="fa-solid fa-save mr-1"></i> Save Edit</button>
+                                    <button type="button" class="btn btn-secondary-outline send-to-teacher-btn" data-qn-id="{{ question.qn_id }}">
+                                        <i class="fa-regular fa-paper-plane mr-1"></i> Send to Teacher
+                                    </button>
+                                </div>
+                            </form>
+                            <form id="send-teacher-form-{{ question.qn_id }}" action="{{ url_for('send_to_teacher', qn_id=question.qn_id) }}" method="POST" style="display:none;"></form>
+                        </div>
+                    </div>
+
+                    <!-- Action Buttons Footer -->
+                    <div class="border-t border-gray-200 mt-6 pt-4 flex flex-wrap gap-2">
+                        {% if question.has_answer_image %}
+                            <button class="btn btn-secondary-outline text-sm toggle-content-btn" data-target-id="answer-img-{{ question.qn_id }}" data-text-see="<i class='fa-solid fa-lightbulb mr-1'></i> See Answer Image" data-text-hide="<i class='fa-regular fa-lightbulb mr-1'></i> Hide Answer Image">
+                                <i class='fa-solid fa-lightbulb mr-1'></i> See Answer Image
+                            </button>
+                        {% endif %}
+                        {% if question.has_answer_ocr %}
+                            <button class="btn btn-secondary-outline text-sm toggle-content-btn" data-target-id="answer-ocr-{{ question.qn_id }}" data-text-see="<i class='fa-solid fa-file-lines mr-1'></i> See Answer OCR" data-text-hide="<i class='fa-regular fa-file-excel mr-1'></i> Hide Answer OCR">
+                                <i class='fa-solid fa-file-lines mr-1'></i> See Answer OCR
+                            </button>
+                        {% endif %}
+                    </div>
+                    
+                    <!-- Hidden Content Sections -->
+                    {% if question.has_answer_image %}
+                    <div id="answer-img-{{ question.qn_id }}" class="content-reveal-section" style="display: none;">
+                        <img src="{{ url_for('send_paper_file', path=question.answer_im_path) }}" alt="Answer Image">
+                    </div>
+                    {% endif %}
+                    {% if question.has_answer_ocr %}
+                    <div id="answer-ocr-{{ question.qn_id }}" class="content-reveal-section" style="display: none;">
+                        <p>{{ question.answer_txt_content }}</p>
+                    </div>
+                    {% endif %}
+
+                    <!-- Store response versions data INSIDE the group item div -->
+                    <script type="application/json" class="response-versions-data">
+                        {{ response_versions | tojson | safe }}
+                    </script>
+                </div>
+
+                <!-- Notes Modal (using global style from base.html) -->
+                <div id="notes-modal-{{ question.qn_id }}" class="custom-modal-overlay">
+                    <div class="custom-modal-content">
+                        <button class="custom-modal-close-btn" data-modal-id="notes-modal-{{ question.qn_id }}">×</button>
+                        <h3 class="text-xl font-semibold mb-4 text-gray-800">Notes for {{ question.creator }} {{ question.yr }} {{ question.task }} - Q {{ question.question_no }}</h3>
+                        
+                        {% if question.teacherComment %}
+                            <div class="bg-blue-50 border border-blue-200 text-blue-800 p-3 rounded-md mb-4">
+                                <p class="font-bold">Teacher Feedback</p>
+                                <p class="text-sm mt-1">{{ question.teacherComment }}</p>
+                            </div>
+                        {% endif %}
+
+                        <form method="POST" action="{{ url_for('save_notes') }}">
+                            <input type="hidden" name="qn_id" value="{{ question.qn_id }}">
+                            <div class="space-y-4">
+                                <div>
+                                    <label for="tips-{{question.qn_id}}" class="block text-sm font-medium text-gray-700">Tips for Answering:</label>
+                                    <textarea id="tips-{{question.qn_id}}" name="tips" class="mt-1 notes-area" placeholder="e.g., Key definitions, common diagrams, steps to solve...">{{ notes.get('tips', '') }}</textarea>
+                                </div>
+                                <div>
+                                    <label for="mistakes-{{question.qn_id}}" class="block text-sm font-medium text-gray-700">Mistakes to Avoid / Learnings:</label>
+                                    <textarea id="mistakes-{{question.qn_id}}" name="mistakes" class="mt-1 notes-area" placeholder="e.g., Misinterpretations, calculation errors, areas for improvement...">{{ notes.get('mistakes', '') }}</textarea>
+                                </div>
+                                <div>
+                                    <label for="module-iq-{{question.qn_id}}" class="block text-sm font-medium text-gray-700">Module & Inquiry Question:</label>
+                                    <select id="module-iq-{{question.qn_id}}" name="module_iq" class="standard-select mt-1">
+                                        {% set current_mod_iq = question.module ~ '.' ~ question.iq %}
+                                        <option value="{{ current_mod_iq }}" selected>Mod {{ question.module }} IQ {{ question.iq }} (Current)</option>
+                                        {% for mod in ['5.1', '5.2', '5.3', '5.4', '5.5', '6.1', '6.2', '6.3', '7.1', '7.2', '7.3', '7.4', '8.1', '8.2', '8.3', '8.4', '8.5'] %}
+                                            {% if mod != current_mod_iq %}
+                                            <option value="{{ mod }}">Mod {{ mod.split('.')[0] }} IQ {{ mod.split('.')[1] }}</option>
+                                            {% endif %}
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="mt-6 flex justify-end gap-3">
+                                <button type="button" class="btn btn-secondary-outline close-notes-modal-btn" data-modal-id="notes-modal-{{ question.qn_id }}">Cancel</button>
+                                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-save mr-1"></i>Save Notes</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="segment">
+            <p class="text-lg text-gray-700">No responses found. Go answer some questions!</p>
+        </div>
+    {% endif %}
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    // --- [FIX] Teleport Modals to Body Root ---
+    // This is the most robust way to ensure modals are not affected
+    // by stacking contexts of parent elements (like `overflow` or `transform`).
+    // It moves the modal HTML to be a direct child of <body>.
+    document.querySelectorAll('.custom-modal-overlay').forEach(modal => {
+        document.body.appendChild(modal);
+    });
+
+    // --- Modal Logic ---
+    function openModal(modalId) {
+        const modal = document.getElementById(modalId);
+        if (modal) {
+            modal.classList.add('open');
+            // Auto-adjust textareas when modal becomes visible
+            modal.querySelectorAll('textarea.notes-area').forEach(adjustTextareaHeight);
+        }
+    }
+
+    function closeModal(modalId) {
+        const modal = document.getElementById(modalId);
+        if (modal) modal.classList.remove('open');
+    }
+
+    document.querySelectorAll('.open-notes-modal-btn').forEach(button => {
+        button.addEventListener('click', () => openModal(button.dataset.modalId));
+    });
+
+    document.querySelectorAll('.close-notes-modal-btn').forEach(button => {
+        button.addEventListener('click', () => closeModal(button.dataset.modalId));
+    });
+
+    // Close modal by clicking on the overlay
+    document.querySelectorAll('.custom-modal-overlay').forEach(overlay => {
+        overlay.addEventListener('click', (event) => {
+            if (event.target === overlay) {
+                closeModal(overlay.id);
+            }
+        });
+    });
+
+    // --- Textarea auto-height adjustment ---
+    function adjustTextareaHeight(textarea) {
+        if (textarea && textarea.offsetParent !== null) { // Check if textarea exists and is visible
+            textarea.style.height = 'auto';
+            textarea.style.height = (textarea.scrollHeight + 2) + 'px'; // +2 for border
+        }
+    }
+    document.querySelectorAll('textarea.notes-area, textarea.response-edit-area').forEach(textarea => {
+        adjustTextareaHeight(textarea); // Initial adjustment
+        textarea.addEventListener('input', () => adjustTextareaHeight(textarea));
+    });
+
+    // --- Toggle Answer/Content Sections ---
+    document.querySelectorAll('.toggle-content-btn').forEach(button => {
+        button.addEventListener('click', function () {
+            const targetId = this.dataset.targetId;
+            const contentDiv = document.getElementById(targetId);
+            if (contentDiv) {
+                const isVisible = contentDiv.style.display === 'block';
+                contentDiv.style.display = isVisible ? 'none' : 'block';
+                this.innerHTML = isVisible ? this.dataset.textSee : this.dataset.textHide;
+            }
+        });
+    });
+
+    // --- "Send to Teacher" button ---
+    document.querySelectorAll('.send-to-teacher-btn').forEach(button => {
+        button.addEventListener('click', function() {
+            const qnId = this.dataset.qnId;
+            const form = document.getElementById(`send-teacher-form-${qnId}`);
+            if (form) {
+                form.submit();
+            }
+        });
+    });
+
+    // --- Response Version Navigation Logic ---
+    document.querySelectorAll('.response-group-item').forEach(groupItem => {
+        const versionsDataElement = groupItem.querySelector('.response-versions-data');
+        if (!versionsDataElement) {
+            console.error('Could not find response versions data for group:', groupItem);
+            return;
+        }
+
+        let responseVersions;
+        try {
+            responseVersions = JSON.parse(versionsDataElement.textContent);
+        } catch (e) {
+            console.error("Failed to parse response versions data:", e, versionsDataElement.textContent);
+            return;
+        }
+        
+        const navButtonsContainer = groupItem.querySelector('.response-nav-buttons');
+        if (!responseVersions || responseVersions.length <= 1) {
+            if(navButtonsContainer) navButtonsContainer.style.display = 'none';
+            return;
+        }
+
+        let currentVersionIndex = 0; // Latest is at index 0
+
+        const prevBtn = groupItem.querySelector('.prev-response-btn');
+        const nextBtn = groupItem.querySelector('.next-response-btn');
+        const timestampDisplay = groupItem.querySelector('.current-response-timestamp');
+        const responseIdInput = groupItem.querySelector('.current-response-id-input');
+        const responseTextInput = groupItem.querySelector('.current-response-text-input');
+
+        function updateDisplayedResponse() {
+            if (!responseVersions[currentVersionIndex]) return;
+
+            const version = responseVersions[currentVersionIndex];
+            responseIdInput.value = version.response_id;
+            responseTextInput.value = version.response;
+            adjustTextareaHeight(responseTextInput);
+
+            let submittedAtText = 'N/A';
+            if (version.submitted_at) {
+                try {
+                    const dateObj = new Date(version.submitted_at);
+                    submittedAtText = dateObj.toLocaleString('en-AU', {
+                        year: 'numeric', month: 'short', day: 'numeric',
+                        hour: '2-digit', minute: '2-digit', hour12: true
+                    });
+                } catch (e) {
+                    submittedAtText = version.submitted_at.substring(0, 16).replace('T', ' ');
+                }
+            }
+            timestampDisplay.textContent = `Submitted: ${submittedAtText}`;
+
+            prevBtn.disabled = currentVersionIndex >= responseVersions.length - 1;
+            nextBtn.disabled = currentVersionIndex <= 0;
+        }
+
+        prevBtn.addEventListener('click', () => {
+            if (currentVersionIndex < responseVersions.length - 1) {
+                currentVersionIndex++;
+                updateDisplayedResponse();
+            }
+        });
+
+        nextBtn.addEventListener('click', () => {
+            if (currentVersionIndex > 0) {
+                currentVersionIndex--;
+                updateDisplayedResponse();
+            }
+        });
+
+        updateDisplayedResponse(); // Initial setup
+    });
+});
+</script>
+
+{% endblock %}

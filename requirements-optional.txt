@@ -1,0 +1,13 @@
+# Optional features — install alongside requirements.txt when needed.
+# AI feedback (app.py /get_ai_feedback_async)
+google-generativeai>=0.8
+# Teacher feedback sync (app.py Firebase integration)
+firebase-admin>=6.5
+# tools/reclassify.py
+scikit-learn>=1.5
+tqdm>=4.66
+# tools/visualisations.py
+dash>=2.17
+dash-bootstrap-components>=1.6
+plotly>=5.22
+pandas>=2.2

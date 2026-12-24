@@ -1,0 +1,358 @@
+{% extends "base.html" %}
+{% block title %}Random Question - Paper Sorter{% endblock %}
+
+{% block head_extra %}
+<!-- Library for rendering Markdown -->
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<!-- Library for rendering LaTeX -->
+<script>
+  MathJax = {
+    tex: {
+      inlineMath: [['$', '$'], ['\\(', '\\)']],
+      displayMath: [['$$', '$$'], ['\\[', '\\]']],
+      processEscapes: true
+    },
+    svg: {
+      fontCache: 'global'
+    }
+  };
+</script>
+<script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"> {# Wider container for better layout #}
+    <div class="flex justify-between items-center mb-6">
+        <div>
+            <button id="next-button" class="btn btn-primary">Random <i class="fa-solid fa-shuffle ml-2"></i></button>
+        </div>
+        <div class="text-right">
+            <button id="settings-button" class="btn btn-secondary-outline">Settings <i class="fa-solid fa-gear ml-2"></i></button>
+        </div>
+    </div>
+
+    <div id="settings-section" class="segment" style="display: none;">
+        <h3 class="text-xl font-semibold text-gray-700 mb-4">Settings</h3>
+        <form id="settings-form" action="{{ url_for('random_question') }}" method="POST" class="space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1" for="module-filter-input">Module Filter</label>
+                <div class="multi-select-container" id="module-filter-container">
+                    <div class="multi-select-selected-display" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false">
+                        <span class="multi-select-placeholder">Select module filters...</span>
+                        <i class="fa-solid fa-chevron-down multi-select-dropdown-icon"></i>
+                    </div>
+                    <div class="multi-select-options" role="listbox">
+                        {% for mod in ['5.1', '5.2', '5.3', '5.4', '5.5', '6.1', '6.2', '6.3', '7.1', '7.2', '7.3', '7.4', '8.1', '8.2', '8.3', '8.4', '8.5'] %}
+                            <div class="multi-select-option" data-value="{{ mod }}" {% if mod in module_filter %}data-selected="true"{% endif %}>
+                                Mod {{ mod.split('.')[0] }} IQ {{ mod.split('.')[1] }}
+                            </div>
+                        {% endfor %}
+                    </div>
+                    <input type="hidden" name="module_filter" id="module-filter-hidden-input" value="{{ module_filter | join(',') }}">
+                </div>
+            </div>
+            
+            <div class="flex flex-col space-y-2">
+                <label class="custom-checkbox-container">
+                    <input type="checkbox" name="short_answer" id="short-answer-filter" {% if short_answer_filter %}checked{% endif %}>
+                    SAs Only (Q.No > 20)
+                </label>
+                <label class="custom-checkbox-container">
+                    <input type="checkbox" name="mcq_only" id="mcq-filter" {% if mcq_only %}checked{% endif %}>
+                    MCQs Only (Q.No <= 20)
+                </label>
+                <label class="custom-checkbox-container">
+                    <input type="checkbox" name="has_answer" id="has-answer-filter" {% if has_answer %}checked{% endif %}>
+                    Questions with Answers Only
+                </label>
+            </div>
+            
+            <strong class="block text-gray-700">Matching Questions: <span id="question-count" class="font-bold text-blue-600">{{ question_count }}</span></strong>
+            <button type="submit" class="btn btn-primary mt-4">Apply Filters</button>
+        </form>
+    </div>
+
+    <div id="question-section" class="segment">
+        {% if question %}
+            <div class="question-container">
+                <!-- Question Header -->
+                <div class="border-b border-gray-200 pb-4 mb-4">
+                    <h2 class="text-2xl font-bold text-gray-800">
+                        {{ question.creator }} {{ question.yr }} {{ question.task }} - Question {{ question.question_no }}
+                    </h2>
+                    <div class="flex flex-wrap gap-2 mt-3">
+                        <span class="bg-blue-100 text-blue-800 text-xs font-medium px-2.5 py-0.5 rounded-full">
+                            Keywords: {{ question.keywords }}
+                        </span>
+                        <span class="bg-indigo-100 text-indigo-800 text-xs font-medium px-2.5 py-0.5 rounded-full">
+                            Classification: {{ question.module }}.{{ question.iq }}
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Main Content Area: Consistent Two-Panel Grid -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Left Panel: Question Image (Scrollable) -->
+                    <div class="bg-gray-50 p-2 rounded-lg border overflow-y-auto max-h-[65vh]">
+                        {% if question.im_path %}
+                            <img src="{{ url_for('send_paper_file', path=question.im_path) }}" alt="Question Image" class="w-full h-auto object-contain">
+                        {% else %}
+                            <p class="text-gray-500 p-4">No image available for this question.</p>
+                        {% endif %}
+                    </div>
+
+                    <!-- Right Panel: Response Area -->
+                    <div class="flex flex-col">
+                        {% if question.question_no > 20 %}
+                            <!-- Short Answer Response & Feedback Area -->
+                            <div class="flex flex-col max-h-[65vh]">
+                                <!-- Scrollable content area -->
+                                <div class="flex-grow overflow-y-auto pr-2 space-y-4">
+                                    <!-- Short Answer Response Form -->
+                                    <form id="response-form" method="POST">
+                                        <label class="block text-gray-700 text-sm font-bold mb-2" for="response-textarea">Your Response:</label>
+                                        <input type="hidden" name="qn_id" value="{{ question.qn_id }}">
+                                        <textarea name="response" id="response-textarea" placeholder="Type your response here..." class="w-full p-2 border border-gray-300 rounded-md text-sm resize-y min-h-[150px]"></textarea>
+                                    </form>
+                                    
+                                    <!-- AI Feedback Container -->
+                                    <div id="ai-feedback-container" style="display: none;">
+                                        <!-- AI Feedback content will be injected here by JavaScript -->
+                                    </div>
+                                </div>
+                        
+                                <!-- Action Buttons Footer for the right panel -->
+                                <div class="flex flex-wrap items-center gap-2 pt-4 border-t border-gray-200 flex-shrink-0">
+                                    <button type="submit" form="response-form" formaction="{{ url_for('submit_response') }}" class="btn btn-primary">
+                                        <i class="fa-solid fa-paper-plane mr-2"></i>Submit & Next
+                                    </button>
+                                    <button type="button" id="get-ai-feedback-btn" class="btn btn-secondary-outline">
+                                        <i class="fa-solid fa-robot mr-2"></i>Get AI Feedback
+                                    </button>
+                                </div>
+                            </div>
+                        {% else %}
+                            <!-- MCQ Response Buttons -->
+                             <div class="flex flex-col items-start justify-start h-full">
+                                <p class="text-gray-700 text-sm font-bold mb-2">Select Your Answer:</p>
+                                <div class="grid grid-cols-2 gap-3 w-full">
+                                    {% for option in ['A', 'B', 'C', 'D'] %}
+                                    <form action="{{ url_for('submit_response') }}" method="POST" class="w-full">
+                                        <input type="hidden" name="qn_id" value="{{ question.qn_id }}">
+                                        <input type="hidden" name="response" value="{{ option }}">
+                                        <button type="submit" class="btn btn-primary w-full h-16 text-xl">{{ option }}</button>
+                                    </form>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+                
+                <!-- Action Buttons Footer for Toggles and Delete -->
+                <div class="border-t border-gray-200 mt-6 pt-4 flex justify-between items-center">
+                    <div class="flex flex-wrap gap-2">
+                        {% if question.txt_content %}
+                            <button class="btn btn-secondary-outline text-sm toggle-content-btn" data-target-id="ocr-{{ question.qn_id }}" data-text-see="<i class='fa-solid fa-eye mr-1'></i> See OCR" data-text-hide="<i class='fa-solid fa-eye-slash mr-1'></i> Hide OCR">
+                                <i class='fa-solid fa-eye mr-1'></i> See OCR
+                            </button>
+                        {% endif %}
+                        {% if question.has_answer_image %}
+                            <button class="btn btn-secondary-outline text-sm toggle-content-btn" data-target-id="answer-img-{{ question.qn_id }}" data-text-see="<i class='fa-solid fa-lightbulb mr-1'></i> See Answer" data-text-hide="<i class='fa-regular fa-lightbulb mr-1'></i> Hide Answer">
+                                <i class='fa-solid fa-lightbulb mr-1'></i> See Answer
+                            </button>
+                        {% endif %}
+                        {% if question.has_answer_ocr %}
+                            <button class="btn btn-secondary-outline text-sm toggle-content-btn" data-target-id="answer-ocr-{{ question.qn_id }}" data-text-see="<i class='fa-solid fa-file-lines mr-1'></i> See Answer OCR" data-text-hide="<i class='fa-regular fa-file-excel mr-1'></i> Hide Answer OCR">
+                                <i class='fa-solid fa-file-lines mr-1'></i> See Answer OCR
+                            </button>
+                        {% endif %}
+                        {% if question.tips or question.mistakes %}
+                            <button class="btn btn-secondary-outline text-sm toggle-content-btn" 
+                                    data-target-id="notes-{{ question.qn_id }}" 
+                                    data-text-see="<i class='fa-solid fa-book-open mr-1'></i> Show My Notes" 
+                                    data-text-hide="<i class='fa-solid fa-book-open-reader mr-1'></i> Hide My Notes">
+                                <i class='fa-solid fa-book-open mr-1'></i> Show My Notes
+                            </button>
+                        {% endif %}
+                    </div>
+                    <div>
+                        <form id="delete-question-form" method="POST" action="{{ url_for('delete_question') }}" onsubmit="return confirm('Are you sure you want to permanently delete this question and all its data? This cannot be undone.');">
+                            <input type="hidden" name="qn_id" value="{{ question.qn_id }}">
+                            <button type="submit" class="btn btn-danger-outline text-sm">
+                                <i class="fa-solid fa-trash-can mr-1"></i> Delete Question
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Hidden Content Sections -->
+                <div id="ocr-{{ question.qn_id }}" class="content-reveal-section" style="display: none;">
+                    <p>{{ question.txt_content }}</p>
+                </div>
+                <div id="answer-img-{{ question.qn_id }}" class="content-reveal-section" style="display: none;">
+                    <img src="{{ url_for('send_paper_file', path=question.answer_im_path) }}" alt="Answer Image">
+                </div>
+                <div id="answer-ocr-{{ question.qn_id }}" class="content-reveal-section" style="display: none;">
+                    <p>{{ question.answer_txt_content }}</p>
+                </div>
+            </div>
+        {% else %}
+            <p class="text-lg text-gray-700">No questions found matching your criteria. Adjust your settings.</p>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const settingsButton = document.getElementById('settings-button');
+        const settingsSection = document.getElementById('settings-section');
+        const questionSection = document.getElementById('question-section');
+        const nextButton = document.getElementById('next-button');
+        const settingsForm = document.getElementById('settings-form');
+        const questionCountSpan = document.getElementById('question-count');
+        const moduleFilterContainer = document.getElementById('module-filter-container');
+
+        settingsButton.addEventListener('click', function () {
+            const isSettingsVisible = settingsSection.style.display === 'block';
+            settingsSection.style.display = isSettingsVisible ? 'none' : 'block';
+            questionSection.style.display = isSettingsVisible ? 'block' : 'none';
+            settingsButton.innerHTML = isSettingsVisible ? 'Settings <i class="fa-solid fa-gear ml-2"></i>' : 'Close Settings <i class="fa-solid fa-xmark ml-2"></i>';
+        });
+
+        // Corrected: 'Random' button just gets a new question.
+        nextButton.addEventListener('click', function () {
+            window.location.href = "{{ url_for('random_question') }}";
+        });
+
+        // Corrected: Hotkey just gets a new question.
+        document.addEventListener('keydown', function (event) {
+            if (event.key === '\\') {
+                event.preventDefault();
+                window.location.href = "{{ url_for('random_question') }}";
+            }
+        });
+
+        document.querySelectorAll('.toggle-content-btn').forEach(function (button) {
+            button.addEventListener('click', function () {
+                const targetId = this.dataset.targetId;
+                const contentDiv = document.getElementById(targetId);
+                if (contentDiv) {
+                    const isVisible = contentDiv.style.display === 'block';
+                    contentDiv.style.display = isVisible ? 'none' : 'block';
+                    this.innerHTML = isVisible ? this.dataset.textSee : this.dataset.textHide;
+                }
+            });
+        });
+
+        if (settingsForm && questionCountSpan && typeof window.setupMultiSelect === 'function') {
+            function triggerFilterUpdate() {
+                const formData = new FormData(settingsForm);
+                const params = new URLSearchParams();
+                params.append('module_filter', formData.get('module_filter'));
+                if (settingsForm.querySelector('#short-answer-filter').checked) params.append('short_answer', 'on');
+                if (settingsForm.querySelector('#mcq-filter').checked) params.append('mcq_only', 'on');
+                if (settingsForm.querySelector('#has-answer-filter').checked) params.append('has_answer', 'on');
+
+                const url = `/question_count?${params.toString()}`;
+                fetch(url)
+                    .then(response => {
+                        if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
+                        return response.text();
+                    })
+                    .then(count => {
+                        questionCountSpan.innerText = isNaN(parseInt(count)) ? 'Error' : count;
+                    })
+                    .catch(error => {
+                        console.error('Error fetching question count:', error);
+                        questionCountSpan.innerText = 'Error';
+                    });
+            }
+
+            window.setupMultiSelect(moduleFilterContainer, triggerFilterUpdate);
+            settingsForm.querySelectorAll('input[type="checkbox"]').forEach(checkbox => {
+                checkbox.addEventListener('change', triggerFilterUpdate);
+            });
+            setTimeout(triggerFilterUpdate, 100);
+        } else {
+            console.error("Could not find required elements for settings form or multi-select function.");
+        }
+
+        // --- Asynchronous AI Feedback Logic ---
+        const feedbackBtn = document.getElementById('get-ai-feedback-btn');
+        const feedbackContainer = document.getElementById('ai-feedback-container');
+        const responseForm = document.getElementById('response-form');
+
+        if (feedbackBtn && feedbackContainer && responseForm) {
+            feedbackBtn.addEventListener('click', function() {
+                const qnId = responseForm.querySelector('input[name="qn_id"]').value;
+                const responseText = responseForm.querySelector('textarea[name="response"]').value;
+
+                if (!responseText.trim()) {
+                    alert('Please enter a response before getting feedback.');
+                    return;
+                }
+
+                // 1. Show Instant Loading State
+                feedbackBtn.disabled = true;
+                feedbackBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-2"></i>Working...`;
+                feedbackContainer.style.display = 'block';
+                feedbackContainer.innerHTML = `
+                    <div class="content-reveal-section bg-blue-50 border-blue-200">
+                        <h3 class="font-bold text-blue-800 mb-2">AI Feedback</h3>
+                        <p class="text-blue-900">Please wait, the AI is analyzing your response...</p>
+                    </div>
+                `;
+                // Scroll the container into view for better UX
+                feedbackContainer.scrollIntoView({ behavior: 'smooth', block: 'end' });
+
+                // 2. Make the Asynchronous Fetch Request
+                fetch('{{ url_for("get_ai_feedback_async") }}', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ qn_id: qnId, response: responseText })
+                })
+                .then(response => {
+                    if (!response.ok) { // Handle HTTP errors (e.g., 500, 404)
+                        return response.json().then(err => { throw new Error(err.error || 'A server error occurred.'); });
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    // 3. Handle a successful response from the backend
+                    if (data.feedback) {
+                        const renderedHtml = marked.parse(data.feedback);
+                        feedbackContainer.innerHTML = `
+                            <div class="content-reveal-section bg-green-50 border-green-200">
+                                 <h3 class="font-bold text-green-800 mb-2">AI Feedback</h3>
+                                 <div class="prose prose-sm max-w-none text-green-900 break-words">${renderedHtml}</div>
+                            </div>
+                        `;
+                        // Retypeset MathJax on the newly added content
+                        if (window.MathJax) {
+                            MathJax.typesetPromise([feedbackContainer]);
+                        }
+                    } else if (data.error) { // Handle logical errors from the backend (e.g., empty response from AI)
+                        throw new Error(data.error);
+                    }
+                })
+                .catch(error => {
+                    // 4. Handle any failure (network error or thrown error)
+                    console.error('Feedback Fetch Error:', error);
+                    feedbackContainer.innerHTML = `
+                        <div class="content-reveal-section bg-red-100 border-red-400">
+                            <h3 class="font-bold text-red-700 mb-2">Error</h3>
+                            <p class="text-red-800">${error.message}</p>
+                        </div>
+                    `;
+                })
+                .finally(() => {
+                    // 5. Always re-enable the button
+                    feedbackBtn.disabled = false;
+                    feedbackBtn.innerHTML = `<i class="fa-solid fa-robot mr-2"></i>Get AI Feedback`;
+                });
+            });
+        }
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,332 @@
+{% extends "base.html" %}
+{% block title %}Question Details - Paper Sorter{% endblock %}
+
+{% block head_extra %}
+<!-- Library for rendering Markdown -->
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<!-- Library for rendering LaTeX -->
+<script>
+  MathJax = {
+    tex: {
+      inlineMath: [['$', '$'], ['\\(', '\\)']],
+      displayMath: [['$$', '$$'], ['\\[', '\\]']],
+      processEscapes: true
+    },
+    svg: {
+      fontCache: 'global'
+    }
+  };
+</script>
+<script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="segment">
+        {% if question %}
+        <div class="question-container">
+            <!-- Question Header -->
+            <div class="border-b border-gray-200 pb-4 mb-4">
+                <div class="flex justify-between items-start gap-4">
+                    <h2 class="text-2xl font-bold text-gray-800">
+                        {{ question.creator }} {{ question.yr }} {{ question.task }} - Question {{ question.question_no }}
+                    </h2>
+                    <!-- **MODIFIED BUTTON** -->
+                    <button class="btn btn-secondary-outline open-notes-modal-btn flex-shrink-0 relative" data-modal-id="notes-modal-{{ question.qn_id }}">
+                        <i class="fa-solid fa-note-sticky mr-1"></i> Add/Edit Notes
+                        {% if question.tips or question.mistakes %}
+                        <span class="absolute top-0 right-0 block h-2.5 w-2.5 rounded-full bg-green-400 ring-2 ring-white"></span>
+                        {% endif %}
+                    </button>
+                </div>
+                <div class="flex flex-wrap gap-2 mt-3">
+                    <span class="bg-blue-100 text-blue-800 text-xs font-medium px-2.5 py-0.5 rounded-full">
+                        Keywords: {{ question.keywords }}
+                    </span>
+                    <span class="bg-indigo-100 text-indigo-800 text-xs font-medium px-2.5 py-0.5 rounded-full">
+                        Classification: {{ question.module }}.{{ question.iq }}
+                    </span>
+                </div>
+            </div>
+
+            <!-- Main Content Area: Two-Panel Grid -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Left Panel: Question Image -->
+                <div class="bg-gray-50 p-2 rounded-lg border overflow-y-auto max-h-[75vh]">
+                    {% if question.im_path %}
+                        <img src="{{ url_for('send_paper_file', path=question.im_path) }}" alt="Question Image" class="w-full h-auto object-contain">
+                    {% else %}
+                        <p class="text-gray-500 p-4">No image available for this question.</p>
+                    {% endif %}
+                </div>
+
+                <!-- **CORRECTED** Right Panel: Response & Feedback Area -->
+                <div class="flex flex-col max-h-[75vh]">
+                    <!-- This is now the SINGLE scrollable container -->
+                    <div class="flex-grow overflow-y-auto pr-2 space-y-4">
+                        <!-- The form itself is no longer a flex container, just a block inside the scroller -->
+                        <form id="response-form" method="POST">
+                            <input type="hidden" name="qn_id" value="{{ question.qn_id }}">
+                            <label for="response-textarea" class="block text-gray-700 text-sm font-bold mb-2">Your Response:</label>
+                            <textarea name="response" id="response-textarea" placeholder="Type your response here..." class="w-full p-2 border border-gray-300 rounded-md text-sm resize-y min-h-[150px]">{{ question.response }}</textarea>
+                        </form>
+                
+                        <!-- AI Feedback Placeholder (still dynamically populated) -->
+                        <div id="ai-feedback-container" style="display: none;">
+                            <!-- AI Feedback content will be injected here by JavaScript -->
+                        </div>
+                    </div>
+                
+                    <!-- The buttons are now OUTSIDE the scrollable area, at the bottom -->
+                    <div class="flex flex-wrap items-center gap-2 pt-4 border-t border-gray-200 flex-shrink-0">
+                        <button type="submit" form="response-form" formaction="{{ url_for('submit_response') }}" class="btn btn-primary">
+                            <i class="fa-solid fa-paper-plane mr-2"></i>Submit Response
+                        </button>
+                        <button type="submit" form="response-form" formaction="{{ url_for('send_to_teacher', qn_id=question.qn_id) }}" class="btn btn-secondary-outline">
+                            <i class="fa-solid fa-chalkboard-user mr-2"></i>Send to Teacher
+                        </button>
+                        <button type="button" id="get-ai-feedback-btn" class="btn btn-secondary-outline">
+                            <i class="fa-solid fa-robot mr-2"></i>Get AI Feedback
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+            
+            <!-- Action Buttons Footer for Toggles and Delete -->
+            <div class="border-t border-gray-200 mt-6 pt-4 flex justify-between items-center">
+                <div class="flex flex-wrap gap-2">
+                    {% if question.txt_content is not none %}
+                        <button class="btn btn-secondary-outline text-sm toggle-content-btn" data-target-id="ocr-form-{{ question.qn_id }}" data-text-see="<i class='fa-solid fa-eye mr-1'></i> See/Edit OCR" data-text-hide="<i class='fa-solid fa-eye-slash mr-1'></i> Hide OCR">
+                            <i class='fa-solid fa-eye mr-1'></i> See/Edit OCR
+                        </button>
+                    {% endif %}
+                    {% if question.has_answer_image %}
+                        <button class="btn btn-secondary-outline text-sm toggle-content-btn" data-target-id="answer-img-{{ question.qn_id }}" data-text-see="<i class='fa-solid fa-lightbulb mr-1'></i> See Answer Image" data-text-hide="<i class='fa-regular fa-lightbulb mr-1'></i> Hide Answer Image">
+                            <i class='fa-solid fa-lightbulb mr-1'></i> See Answer Image
+                        </button>
+                    {% endif %}
+                    {% if question.has_answer_ocr %}
+                        <button class="btn btn-secondary-outline text-sm toggle-content-btn" data-target-id="answer-ocr-{{ question.qn_id }}" data-text-see="<i class='fa-solid fa-file-lines mr-1'></i> See Answer OCR" data-text-hide="<i class='fa-regular fa-file-excel mr-1'></i> Hide Answer OCR">
+                            <i class='fa-solid fa-file-lines mr-1'></i> See Answer OCR
+                        </button>
+                    {% endif %}
+                </div>
+                <div>
+                    <form id="delete-question-form" method="POST" action="{{ url_for('delete_question') }}" onsubmit="return confirm('Are you sure you want to permanently delete this question and all its data? This cannot be undone.');">
+                        <input type="hidden" name="qn_id" value="{{ question.qn_id }}">
+                        <button type="submit" class="btn btn-danger-outline text-sm">
+                            <i class="fa-solid fa-trash-can mr-1"></i> Delete Question
+                        </button>
+                    </form>
+                </div>
+            </div>
+            {% if question.txt_content is not none %}
+            <div id="ocr-form-{{ question.qn_id }}" class="content-reveal-section" style="display: none;">
+                <form method="POST" action="{{ url_for('update_question_ocr') }}">
+                    <input type="hidden" name="qn_id" value="{{ question.qn_id }}">
+                    <label for="ocr-textarea-{{ question.qn_id }}" class="block text-sm font-medium text-gray-700 mb-1">Editable OCR Text:</label>
+                    <textarea id="ocr-textarea-{{ question.qn_id }}" name="updated_ocr_text" class="w-full p-2 border border-gray-300 rounded-md text-sm resize-y min-h-[150px]">{{ question.txt_content }}</textarea>
+                    <button type="submit" class="btn btn-primary mt-2 text-sm"><i class="fa-solid fa-save mr-1"></i>Save OCR Edit</button>
+                </form>
+            </div>
+            {% endif %}
+            {% if question.has_answer_image %}
+            <div id="answer-img-{{ question.qn_id }}" class="content-reveal-section" style="display: none;">
+                <img src="{{ url_for('send_paper_file', path=question.answer_im_path) }}" alt="Answer Image">
+            </div>
+            {% endif %}
+            {% if question.has_answer_ocr %}
+            <div id="answer-ocr-{{ question.qn_id }}" class="content-reveal-section" style="display: none;">
+                <p>{{ question.answer_txt_content }}</p>
+            </div>
+            {% endif %}
+        </div>
+        {% else %}
+            <p class="text-lg text-gray-700">Question not found.</p>
+        {% endif %}
+    </div>
+
+    <!-- Notes Modal -->
+    {% if question %}
+    <div id="notes-modal-{{ question.qn_id }}" class="custom-modal-overlay">
+        <div class="custom-modal-content">
+            <button class="custom-modal-close-btn" data-modal-id="notes-modal-{{ question.qn_id }}">×</button>
+            <h3 class="text-xl font-semibold mb-4 text-gray-800">Notes for {{ question.creator }} {{ question.yr }} {{ question.task }} - Q {{ question.question_no }}</h3>
+            
+            <form method="POST" action="{{ url_for('save_notes') }}">
+                <input type="hidden" name="qn_id" value="{{ question.qn_id }}">
+                <div class="space-y-4">
+                    <div>
+                        <label for="tips-{{question.qn_id}}" class="block text-sm font-medium text-gray-700">Tips for Answering:</label>
+                        <textarea id="tips-{{question.qn_id}}" name="tips" class="mt-1 notes-area" placeholder="e.g., Key definitions, common diagrams...">{{ question_notes_dict.get(question.qn_id, {}).get('tips', '') }}</textarea>
+                    </div>
+                    <div>
+                        <label for="mistakes-{{question.qn_id}}" class="block text-sm font-medium text-gray-700">Mistakes to Avoid / Learnings:</label>
+                        <textarea id="mistakes-{{question.qn_id}}" name="mistakes" class="mt-1 notes-area" placeholder="e.g., Misinterpretations, calculation errors...">{{ question_notes_dict.get(question.qn_id, {}).get('mistakes', '') }}</textarea>
+                    </div>
+                    <div>
+                        <!-- **MODIFIED LABEL** -->
+                        <label for="module-iq-{{question.qn_id}}" class="block text-sm font-medium text-gray-700">Change Module & Inquiry Question:</label>
+                        <select id="module-iq-{{question.qn_id}}" name="module_iq" class="standard-select mt-1">
+                             {% set current_mod_iq = question.module ~ '.' ~ question.iq if question.module and question.iq else '' %}
+                             {% if current_mod_iq %}
+                                <option value="{{ current_mod_iq }}" selected>Mod {{ question.module }} IQ {{ question.iq }} (Current)</option>
+                             {% else %}
+                                <option value="" selected disabled>Select Module.IQ</option>
+                             {% endif %}
+                             {% for mod in ['5.1', '5.2', '5.3', '5.4', '5.5', '6.1', '6.2', '6.3', '7.1', '7.2', '7.3', '7.4', '8.1', '8.2', '8.3', '8.4', '8.5'] %}
+                                 {% if mod != current_mod_iq %}
+                                     <option value="{{ mod }}">Mod {{ mod.split('.')[0] }} IQ {{ mod.split('.')[1] }}</option>
+                                 {% endif %}
+                             {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="mt-6 flex justify-end gap-3">
+                    <button type="button" class="btn btn-secondary-outline close-notes-modal-btn" data-modal-id="notes-modal-{{ question.qn_id }}">Cancel</button>
+                    <button type="submit" class="btn btn-primary"><i class="fa-solid fa-save mr-1"></i>Save Notes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    // --- Teleport Modals to Body Root for proper stacking ---
+    document.querySelectorAll('.custom-modal-overlay').forEach(modal => {
+        document.body.appendChild(modal);
+    });
+
+    // --- Modal Logic ---
+    function openModal(modalId) {
+        const modal = document.getElementById(modalId);
+        if (modal) {
+            modal.classList.add('open');
+            modal.querySelectorAll('textarea.notes-area').forEach(adjustTextareaHeight);
+        }
+    }
+    function closeModal(modalId) {
+        const modal = document.getElementById(modalId);
+        if (modal) modal.classList.remove('open');
+    }
+    document.querySelectorAll('.open-notes-modal-btn').forEach(button => {
+        button.addEventListener('click', () => openModal(button.dataset.modalId));
+    });
+    document.querySelectorAll('.close-notes-modal-btn').forEach(button => {
+        button.addEventListener('click', () => closeModal(button.dataset.modalId));
+    });
+    document.querySelectorAll('.custom-modal-overlay').forEach(overlay => {
+        overlay.addEventListener('click', (event) => {
+            if (event.target === overlay) closeModal(overlay.id);
+        });
+    });
+
+    // --- Textarea auto-height adjustment ---
+    function adjustTextareaHeight(textarea) {
+        if (textarea && textarea.offsetParent !== null) {
+            textarea.style.height = 'auto';
+            textarea.style.height = (textarea.scrollHeight + 2) + 'px';
+        }
+    }
+    document.querySelectorAll('textarea').forEach(textarea => {
+        adjustTextareaHeight(textarea); // Initial adjustment
+        textarea.addEventListener('input', () => adjustTextareaHeight(textarea));
+    });
+
+    // --- Toggle Content Sections (for OCR, Answers, etc.) ---
+    document.querySelectorAll('.toggle-content-btn').forEach(button => {
+        button.addEventListener('click', function () {
+            const targetId = this.dataset.targetId;
+            const contentDiv = document.getElementById(targetId);
+            if (contentDiv) {
+                const isVisible = contentDiv.style.display === 'block';
+                contentDiv.style.display = isVisible ? 'none' : 'block';
+                this.innerHTML = isVisible ? this.dataset.textSee : this.dataset.textHide;
+                if (!isVisible) {
+                    contentDiv.querySelectorAll('textarea').forEach(adjustTextareaHeight);
+                }
+            }
+        });
+    });
+
+    // **NEW**: Asynchronous AI Feedback Logic
+    const feedbackBtn = document.getElementById('get-ai-feedback-btn');
+    const feedbackContainer = document.getElementById('ai-feedback-container');
+    const responseForm = document.getElementById('response-form');
+
+    if (feedbackBtn && feedbackContainer && responseForm) {
+        feedbackBtn.addEventListener('click', function() {
+            const qnId = responseForm.querySelector('input[name="qn_id"]').value;
+            const responseText = responseForm.querySelector('textarea[name="response"]').value;
+
+            if (!responseText.trim()) {
+                alert('Please enter a response before getting feedback.');
+                return;
+            }
+
+            // 1. Show Instant Loading State
+            feedbackBtn.disabled = true;
+            feedbackBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-2"></i>Working...`;
+            feedbackContainer.style.display = 'block';
+            feedbackContainer.innerHTML = `
+                <div class="content-reveal-section bg-blue-50 border-blue-200">
+                    <h3 class="font-bold text-blue-800 mb-2">AI Feedback</h3>
+                    <p class="text-blue-900">Please wait, the AI is analyzing your response...</p>
+                </div>
+            `;
+            // Scroll the container into view for better UX
+            feedbackContainer.scrollIntoView({ behavior: 'smooth', block: 'end' });
+
+            // 2. Make the Asynchronous Fetch Request
+            fetch('{{ url_for("get_ai_feedback_async") }}', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ qn_id: qnId, response: responseText })
+            })
+            .then(response => {
+                if (!response.ok) { // Handle HTTP errors (e.g., 500, 404)
+                    return response.json().then(err => { throw new Error(err.error || 'A server error occurred.'); });
+                }
+                return response.json();
+            })
+            .then(data => {
+                // 3. Handle a successful response from the backend
+                if (data.feedback) {
+                    const renderedHtml = marked.parse(data.feedback);
+                    feedbackContainer.innerHTML = `
+                        <div class="content-reveal-section bg-green-50 border-green-200">
+                             <h3 class="font-bold text-green-800 mb-2">AI Feedback</h3>
+                             <div class="prose prose-sm max-w-none text-green-900 break-words">${renderedHtml}</div>
+                        </div>
+                    `;
+                    // Retypeset MathJax on the newly added content
+                    if (window.MathJax) {
+                        MathJax.typesetPromise([feedbackContainer]);
+                    }
+                } else if (data.error) { // Handle logical errors from the backend (e.g., empty response from AI)
+                    throw new Error(data.error);
+                }
+            })
+            .catch(error => {
+                // 4. Handle any failure (network error or thrown error)
+                console.error('Feedback Fetch Error:', error);
+                feedbackContainer.innerHTML = `
+                    <div class="content-reveal-section bg-red-100 border-red-400">
+                        <h3 class="font-bold text-red-700 mb-2">Error</h3>
+                        <p class="text-red-800">${error.message}</p>
+                    </div>
+                `;
+            })
+            .finally(() => {
+                // 5. Always re-enable the button
+                feedbackBtn.disabled = false;
+                feedbackBtn.innerHTML = `<i class="fa-solid fa-robot mr-2"></i>Get AI Feedback`;
+            });
+        });
+    }
+});
+</script>
+{% endblock %}
